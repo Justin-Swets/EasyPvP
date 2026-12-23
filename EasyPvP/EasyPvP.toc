@@ -6,6 +6,7 @@
 ## SavedVariables: EasyPvPDB
 ## IconTexture: Interface\AddOns\EasyPvP\Media\EasyPvPIcon
 ## X-Category: PvP
+## X-Curse-Project-ID: 1896424
 
 Data.lua
 Core.lua
