@@ -1,0 +1,409 @@
+-- The panel behind the minimap button: Rank, Weekly, Reputation, Rewards (Rewards.lua), History and Settings (Options.lua).
+local _, NS = ...
+local L = NS.Look
+local W, H, PAD = 540, 484, 14
+local TOP = 64                  -- room for the title bar and the emblem
+local IN = W - PAD * 2          -- width inside the margins
+local TILE = (IN - 18) / 4      -- four tiles with gaps of 6
+
+local panel = CreateFrame("Frame", "EasyPvPPanel", UIParent, "PortraitFrameTemplate")
+panel:SetSize(W, H)
+panel:SetPoint("CENTER", -260, 40)
+panel:SetFrameStrata("DIALOG")
+panel:SetTitle((NS.TitleText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
+L.Movable(panel, "panelPos")
+panel:Hide()
+tinsert(UISpecialFrames, "EasyPvPPanel")   -- Escape closes it
+
+-- Your side's emblem in the corner, with your rank and honor next to it
+local emblem = panel.PortraitContainer:CreateTexture(nil, "OVERLAY", nil, 2)
+emblem:SetSize(46, 46)
+emblem:SetPoint("CENTER", panel.PortraitContainer.portrait, "CENTER", 0, 1)
+local rankText = L.TextAt(panel, 16, "text", "TOPLEFT", 66, -34)
+local honorText = L.TextAt(panel, 12, "soft", "TOPRIGHT", -PAD - 4, -37)
+
+local function DrawHeader()
+    local side, r = NS.PlayerSide(), NS.ReadRank()
+    if side then
+        panel:SetPortraitAtlasRaw("UI-Character-Info-Honor-Bar-BG-" .. side)
+        L.SetIcon(emblem, side)
+    else
+        panel:SetPortraitToAsset(NS.ICON)
+        L.SetIcon(emblem, nil)
+    end
+    rankText:SetText(r and r.title .. (r.rank > 0 and L.Paint("gold", "  Rank " .. r.rank) or "") or "")
+    local have, max = NS.ReadHonor()
+    honorText:SetText(have and L.Paint("gold", "Honor  ") .. NS.Comma(have) .. (max and max > 0 and " / " .. NS.Comma(max) or "") or "")
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Tabs
+------------------------------------------------------------------------------------------------------------------------
+local pages, tabs, draw, open = {}, {}, {}, "Rank"
+NS.Pages, NS.Draw = pages, draw
+
+local function ShowPage(name)
+    open = name
+    for key, page in pairs(pages) do
+        if key == name then page:Show() else page:Hide() end
+        if key == name then PanelTemplates_SelectTab(tabs[key]) else PanelTemplates_DeselectTab(tabs[key]) end
+    end
+    DrawHeader()
+    if draw[name] then draw[name]() end
+end
+
+local TABS = { "Rank", "Weekly", "Reputation", "Rewards", "History", "Settings" }
+for i, name in ipairs(TABS) do
+    local page = CreateFrame("Frame", nil, panel)
+    page:SetPoint("TOPLEFT", PAD, -TOP)
+    page:SetSize(IN, H - TOP - PAD)
+    pages[name] = page
+    local tab = CreateFrame("Button", "EasyPvPPanelTab" .. i, panel, "PanelTabButtonTemplate")
+    tab:SetText(name)
+    if i == 1 then tab:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 12, 2)
+    else tab:SetPoint("TOPLEFT", tabs[TABS[i - 1]], "TOPRIGHT", 3, 0) end
+    tab:SetScript("OnClick", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) ShowPage(name) end)
+    tabs[name] = tab
+end
+
+local function Tiles(page, y, ...)
+    local out = {}
+    for i = 1, 4 do out[i] = L.Tile(page, (i - 1) * (TILE + 6), y, TILE, (select(i, ...))) end
+    return out
+end
+
+-- A line of text in a card: a label on the left, its value on the right
+local function Line(card, y)
+    local r = { left = L.TextAt(card, 12, "soft", "TOPLEFT", 12, y), right = L.TextAt(card, 12, "text", "TOPRIGHT", -12, y) }
+    function r:Set(left, right) self.left:SetText(left) self.right:SetText(right or "") end
+    return r
+end
+
+local function Plural(n, one, many) return ("%s %s"):format(NS.Comma(n), n == 1 and one or many) end
+local function Gained(n) return n and n > 0 and L.Paint("green", ("+%s this session"):format(NS.Comma(n))) or "" end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Rank
+------------------------------------------------------------------------------------------------------------------------
+local rank = pages.Rank
+rank.card = L.Inset(rank, 0, 0, IN, 62)
+rank.title = L.TextAt(rank.card, 13, "gold", "TOPLEFT", 12, -10)
+rank.gained = L.TextAt(rank.card, 12, "soft", "TOPRIGHT", -12, -10)
+rank.bar = L.Bar(rank.card, IN - 20, 22, "rank")
+rank.bar:SetPoint("TOPLEFT", 10, -30)
+rank.points = L.TextAt(rank.bar.top, 12, "text", "CENTER", 0, 0)
+rank.tiles = Tiles(rank, -68, "Rank Points to go", "Battlegrounds", "This week's cap", "Your record")
+L.Heading(rank, 4, -142, "Getting there")
+rank.more = L.Inset(rank, 0, -158, IN, 102)
+rank.lines = { Line(rank.more, -11), Line(rank.more, -33), Line(rank.more, -55), Line(rank.more, -77) }
+rank.note = L.TextAt(rank, 11, "faint", "TOPLEFT", 4, -268)
+rank.note:SetText("Alterac Valley pays honor but no Rank Points, so it is left out here.")
+rank.warn = L.TextAt(rank, 12, "amber", "TOPLEFT", 4, -288)
+
+function draw.Rank()
+    local r, tiles, lines = NS.ReadRank(), rank.tiles, rank.lines
+    local week = NS.ReadWeeklies()
+    lines[4]:Set("Field of Honor weeklies", week.todo == 0 and L.Paint("green", "all done for now")
+        or ("%d to do, worth %s Rank Points"):format(week.todo, NS.Comma(week.points)))
+    rank.warn:SetText("")
+    if not r then
+        rank.title:SetText("Rank not available yet")
+        rank.points:SetText("Waiting for the game")
+        rank.gained:SetText("")
+        rank.bar:Set(0)
+        for i = 1, 4 do tiles[i]:Set("-") end
+        for i = 1, 3 do lines[i]:Set("") end
+        return
+    end
+    local top = r.max or r.need <= 0
+    rank.title:SetText(top and "Highest rank reached" or ("Next: %s, Rank %d"):format(NS.RankTitle(r.rank + 1), r.rank + 1))
+    rank.bar:Set(top and 1 or r.points / r.need)
+    rank.points:SetText(r.max and "" or ("%s / %s Rank Points"):format(NS.Comma(r.points), NS.Comma(r.need)))
+    rank.gained:SetText(Gained(r.gained))
+
+    if not r.capTotal then tiles[3]:Set("-")
+    elseif r.capped then tiles[3]:Set("Reached", "rank " .. r.capRank, "amber")
+    else tiles[3]:Set(NS.Comma(r.capTotal - r.total), "to go, rank " .. r.capRank) end
+
+    local rec, pay = NS.Record(), NS.db.rates
+    local played = rec.w + rec.l
+    tiles[4]:Set(("%d - %d"):format(rec.w, rec.l), played > 0 and ("%d%% won"):format(rec.w / played * 100 + 0.5) or "wins - losses")
+    lines[3]:Set("Latest pay", ("%d per win, %d per loss"):format(pay.win, pay.loss))
+
+    local e = NS.MatchesNeeded(r)
+    if not e then
+        tiles[1]:Set("-")
+        tiles[2]:Set("-")
+        lines[1]:Set("If you win every one", "-")
+        lines[2]:Set("If you lose every one", "-")
+        return
+    end
+    tiles[1]:Set(NS.Comma(e.points), "to the next rank")
+    tiles[2]:Set("~" .. NS.Comma(e.matches), e.known and ("at %d%% wins"):format(e.rate * 100 + 0.5) or "if you win half", "gold")
+    lines[1]:Set("If you win every one", Plural(e.wins, "battleground", "battlegrounds"))
+    lines[2]:Set("If you lose every one", Plural(e.losses, "battleground", "battlegrounds"))
+    if r.blocked then rank.warn:SetText("The next rank is above this week's cap, so it has to wait for a higher one.") end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Weekly
+------------------------------------------------------------------------------------------------------------------------
+local weekly = pages.Weekly
+weekly.card = L.Inset(weekly, 0, 0, IN, 84)
+weekly.label = L.TextAt(weekly.card, 12, "gold", "TOPLEFT", 12, -9)
+weekly.title = L.TextAt(weekly.card, 15, "text", "TOPLEFT", 12, -25)
+weekly.where = L.TextAt(weekly.card, 11, "soft", "TOPRIGHT", -12, -10)
+weekly.bar = L.Bar(weekly.card, IN - 20, 22, "rank")
+weekly.bar:SetPoint("TOPLEFT", 10, -52)
+weekly.count = L.TextAt(weekly.bar.top, 12, "text", "CENTER", 0, 0)
+L.Heading(weekly, 4, -92, "Field of Honor")
+weekly.unit = L.Text(weekly, 12, "gold", "RIGHT")
+weekly.unit:SetPoint("TOPRIGHT", weekly, "TOPLEFT", 396, -92)
+weekly.unit:SetText("Rank Points")
+weekly.list = L.Inset(weekly, 0, -108, IN, 254)
+weekly.note = L.TextAt(weekly, 11, "soft", "TOPLEFT", 4, -367)
+weekly.rows = {}
+for i = 1, 10 do
+    local y = -8 - (i - 1) * 24
+    local row = { mark = L.Icon(weekly.list, 16, "TOPLEFT", 9, y + 1) }
+    row.week = L.TextAt(weekly.list, 12, "text", "TOPLEFT", 32, y - 1)
+    row.text = L.TextAt(weekly.list, 12, "soft", "TOPLEFT", 94, y - 1)
+    row.points = L.Text(weekly.list, 12, "soft", "RIGHT")
+    row.points:SetPoint("TOPRIGHT", weekly.list, "TOPLEFT", 396, y - 1)
+    row.state = L.TextAt(weekly.list, 12, "soft", "TOPRIGHT", -12, y - 1)
+    weekly.rows[i] = row
+end
+weekly.warn = L.TextAt(weekly, 12, "amber", "TOPLEFT", 4, -383)
+
+local GIVER = "Wizzik Dustfizz in Gadgetzan"
+
+local function Opens(seconds)
+    if not seconds then return "later" end
+    local hours = math.max(1, math.floor(seconds / 3600))
+    if hours < 24 then return ("in %dh"):format(hours) end
+    if hours < 72 then return ("in %dd %dh"):format(hours / 24, hours % 24) end
+    return ("in %d days"):format(hours / 24)
+end
+
+-- { the icon, as on quest givers; colour of the text on the right }
+local MARKS = {
+    done  = { "Interface\\RaidFrame\\ReadyCheck-Ready", "green" },
+    ready = { "Interface\\GossipFrame\\ActiveQuestIcon", "gold" },
+    log   = { "Interface\\GossipFrame\\IncompleteQuestIcon", "gold" },
+    open  = { "Interface\\GossipFrame\\AvailableQuestIcon", "amber" },
+    after = { "Interface\\PetBattles\\PetBattle-LockIcon", "faint" },
+    later = { "Interface\\PetBattles\\PetBattle-LockIcon", "faint" },
+}
+
+local function StateText(e)
+    if e.state == "done" then return "Done" end
+    if e.state == "ready" then return "Hand it in" end
+    if e.state == "log" then return e.have and e.need and ("%d / %d"):format(e.have, e.need) or "In your log" end
+    if e.state == "open" then return "Pick it up" end
+    if e.state == "after" then return ("after week %d"):format(e.week - 1) end
+    return Opens(e.opens)
+end
+
+function draw.Weekly()
+    local w, r = NS.ReadWeeklies(), NS.ReadRank()
+    local e = w.next
+    local level = NS.Num(NS.safe(UnitLevel, "player"))
+    weekly.count:SetText("")
+    weekly.warn:SetText("")
+    weekly.note:SetText("These quests pay " .. L.Paint("gold", "Rank Points") .. ", which raise your rank. "
+        .. (e and e.honor and ("The %s Honor from this one does not."):format(NS.Comma(e.honor)) or "Honor does not: it is for buying gear."))
+    if e then
+        weekly.label:SetText(("Do next: Week %d"):format(e.week))
+        weekly.title:SetText(e.text or "Read the quest for what it asks")
+        if e.state == "ready" then weekly.where:SetText("Hand it in to " .. GIVER)
+        elseif e.state == "log" then weekly.where:SetText("In your log. Hand it in to " .. GIVER)
+        else weekly.where:SetText("Pick it up from " .. GIVER) end
+        if e.have and e.need then weekly.count:SetText(("%d / %d"):format(e.have, e.need)) end
+        weekly.bar:Set(e.state == "ready" and 1 or e.have and e.need and e.need > 0 and e.have / e.need or 0)
+        local room = r and r.capTotal and math.max(0, r.capTotal - r.total)
+        if level and level < NS.WEEKLY_LEVEL then
+            weekly.warn:SetText(("These quests need level %d."):format(NS.WEEKLY_LEVEL))
+        elseif room and e.points and room < e.points and (e.state == "ready" or e.state == "log") then
+            weekly.warn:SetText(("Only %s Rank Points fit under this week's cap. Hand it in after the reset to get them all."):format(NS.Comma(room)))
+        end
+    else
+        weekly.label:SetText("Do next")
+        weekly.title:SetText("Nothing, you are up to date")
+        weekly.where:SetText("The next one opens with the weekly reset")
+        if w.list[#w.list].state == "done" then weekly.where:SetText("You finished all ten") end
+        weekly.bar:Set(1)
+    end
+    for i, q in ipairs(w.list) do
+        local row, m = weekly.rows[i], MARKS[q.state]
+        local quiet = q.state == "after" or q.state == "later"
+        row.mark:SetTexture(m[1])
+        row.mark:SetDesaturated(quiet)
+        row.mark:SetAlpha(quiet and 0.6 or 1)
+        row.week:SetText("Week " .. i)
+        row.week:SetTextColor(L.C(quiet and "faint" or "text"))
+        row.text:SetText(q.text or (q.bg and q.bg .. ", details not out yet") or "Details not out yet")
+        row.text:SetTextColor(L.C(quiet and "faint" or "soft"))
+        row.points:SetText(q.points and "+" .. NS.Comma(q.points) or "")
+        row.points:SetTextColor(L.C(quiet and "faint" or "soft"))
+        row.state:SetText(StateText(q))
+        row.state:SetTextColor(L.C(m[2]))
+    end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Reputation
+------------------------------------------------------------------------------------------------------------------------
+local repCards = {}
+for i, rep in ipairs(NS.REPS) do
+    local c = L.Inset(pages.Reputation, 0, -(i - 1) * 96, IN, 90)
+    c.icon = L.Icon(c, 30, "TOPLEFT", 10, -10)
+    c.name = L.TextAt(c, 14, "gold", "TOPLEFT", 50, -11)
+    c.name:SetText(rep.bg)
+    c.standing = L.TextAt(c, 12, "text", "TOPRIGHT", -12, -12)
+    c.bar = L.Bar(c, IN - 58, 22, "good")
+    c.bar:SetPoint("TOPLEFT", 48, -32)
+    c.value = L.TextAt(c.bar.top, 12, "text", "CENTER", 0, 0)
+    c.pace = L.TextAt(c, 11, "faint", "TOPLEFT", 50, -64)
+    repCards[i] = c
+end
+
+local function Pace(e)
+    local p, more = NS.ToExalted(e.bg, e.total)
+    if p then
+        local time = p.hours < 1 and ("%d min"):format(math.max(1, p.hours * 60 + 0.5)) or ("%.1f hours"):format(p.hours)
+        return ("Exalted in about %s, %s of play  (%s each)"):format(
+            L.Paint("text", Plural(p.matches, "match", "matches")), L.Paint("text", time), NS.Comma(p.rep))
+    end
+    if more == 0 then return "Your latest matches here gave no reputation" end
+    return ("Play %s here to see how far Exalted is"):format(Plural(more, "more match", "more matches"))
+end
+
+function draw.Reputation()
+    local side = NS.PlayerSide()
+    for i, e in ipairs(NS.ReadReps()) do
+        local c = repCards[i]
+        L.SetIcon(c.icon, NS.BG_ICONS[e.bg][side])
+        if not e.reaction then
+            c.standing:SetText("")
+            c.bar:Set(0)
+            c.value:SetText("Not met yet")
+            c.pace:SetText("Play a match here to start this reputation")
+        else
+            local done = e.exalted or e.max <= 0
+            local gained = Gained(e.gained)
+            c.standing:SetText(gained ~= "" and gained .. "   " .. e.standing or e.standing)
+            c.bar:Set(done and 1 or e.value / e.max, e.reaction > 4 and "good" or e.reaction == 4 and "plain" or "rank")
+            c.value:SetText(done and (e.name or "") or ("%s / %s"):format(NS.Comma(e.value), NS.Comma(e.max)))
+            c.pace:SetText(e.exalted and "Nothing left to earn here" or Pace(e))
+        end
+    end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- History
+------------------------------------------------------------------------------------------------------------------------
+local hist = pages.History
+local ROWS, ROWH = 8, 21
+local offset = 0
+hist.tiles = Tiles(hist, 0, "Last 7 days", "Win rate", "Rank Points", "Honor")
+L.Heading(hist, 4, -71, "Reputation per day")
+hist.chart = L.Inset(hist, 0, -87, IN, 86)
+hist.days = {}
+for i = 1, 7 do
+    local mid = (i - 0.5) * IN / 7
+    local d = {}
+    d.column = hist.chart:CreateTexture(nil, "ARTWORK")
+    d.column:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    d.column:SetVertexColor(L.C("good"))
+    d.column:SetPoint("BOTTOM", hist.chart, "BOTTOMLEFT", mid, 20)
+    d.value = L.Text(hist.chart, 11, "text", "CENTER")
+    d.value:SetPoint("BOTTOM", d.column, "TOP", 0, 2)
+    d.name = L.Text(hist.chart, 10, "soft", "CENTER")
+    d.name:SetPoint("BOTTOM", hist.chart, "BOTTOMLEFT", mid, 6)
+    hist.days[i] = d
+end
+
+hist.list = L.Inset(hist, 0, -179, IN, ROWS * ROWH + 34)
+-- { heading, x of its left edge, or of its right edge when aligned right }
+local COLS = { { "Match", 72, "LEFT" }, { "When", 196, "LEFT" }, { "Length", 326, "RIGHT" }, { "Rank", 370, "RIGHT" },
+               { "Rep", 412, "RIGHT" }, { "Honor", 460, "RIGHT" }, { "Kills", 500, "RIGHT" } }
+local function Cell(col, size, color, y)
+    local fs = L.Text(hist.list, size, color, col[3])
+    if col[3] == "LEFT" then fs:SetPoint("TOPLEFT", col[2], y)
+    else fs:SetPoint("TOPRIGHT", hist.list, "TOPLEFT", col[2], y) end
+    return fs
+end
+for _, col in ipairs(COLS) do Cell(col, 11, "gold", -9):SetText(col[1]) end
+hist.rows = {}
+for i = 1, ROWS do
+    local y = -28 - (i - 1) * ROWH
+    local row = { mark = L.TextAt(hist.list, 12, "text", "TOPLEFT", 12, y), icon = L.Icon(hist.list, 16, "TOPLEFT", 52, y + 2) }
+    for j, col in ipairs(COLS) do row[j] = Cell(col, 12, j == 1 and "text" or "soft", y) end
+    hist.rows[i] = row
+end
+hist.empty = L.TextAt(hist.list, 13, "soft", "CENTER", 0, 0)
+hist.empty:SetText("Your battlegrounds show up here from now on.")
+hist:EnableMouseWheel(true)
+hist:SetScript("OnMouseWheel", function(_, delta) offset = offset - delta draw.History() end)
+
+local function Amount(n) return n and (n > 0 and "+" or "") .. NS.Comma(n) or "-" end
+local RESULT = { win = { "Win", "green" }, loss = { "Loss", "red" }, draw = { "Draw", "soft" } }
+
+function draw.History()
+    local w, tiles = NS.Week(), hist.tiles
+    local decided = w.wins + w.losses
+    tiles[1]:Set(NS.Comma(w.n), w.n == 1 and "match" or "matches")
+    tiles[2]:Set(decided > 0 and ("%d%%"):format(w.wins / decided * 100 + 0.5) or "-", ("%d won, %d lost"):format(w.wins, w.losses))
+    tiles[3]:Set(NS.Comma(w.rank), "earned", "gold")
+    tiles[4]:Set(NS.Comma(w.honor), w.n > 0 and NS.Comma(w.honor / w.n) .. " a match" or "earned")
+    local best = 1
+    for _, day in ipairs(w.days) do best = math.max(best, day.rep) end
+    for i, day in ipairs(w.days) do
+        local d = hist.days[i]
+        d.column:SetSize(30, math.max(2, 46 * day.rep / best))
+        d.column:SetAlpha(day.rep > 0 and 1 or 0.4)
+        d.value:SetText(day.rep > 0 and NS.Comma(day.rep) or "")
+        d.name:SetText(i == 7 and "Today" or date("%a", day.t))
+    end
+    local list, side = NS.History(), NS.PlayerSide()
+    offset = math.max(0, math.min(offset, #list - ROWS))
+    if #list == 0 then hist.empty:Show() else hist.empty:Hide() end
+    for i, row in ipairs(hist.rows) do
+        local e = list[#list - offset - i + 1]
+        if e then
+            local res = RESULT[e.res] or { "Left", "faint" }   -- left before the end
+            row.mark:SetText(res[1])
+            row.mark:SetTextColor(L.C(res[2]))
+            L.SetIcon(row.icon, NS.BG_ICONS[e.bg] and NS.BG_ICONS[e.bg][side])
+            row[1]:SetText(e.bg)
+            row[2]:SetText(date("%b %d, %H:%M", e.t))
+            row[3]:SetText(NS.Clock(e.len))
+            row[4]:SetText(Amount(e.rank))
+            row[5]:SetText(Amount(e.rep))
+            row[6]:SetText(Amount(e.honor))
+            row[7]:SetText(e.kills and NS.Comma(e.kills) or "-")
+        else
+            row.mark:SetText("")
+            L.SetIcon(row.icon, nil)
+            for j = 1, #COLS do row[j]:SetText("") end
+        end
+    end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Opening it
+------------------------------------------------------------------------------------------------------------------------
+-- With a page name: open on that page, or close when it is already showing. Without: open or close on the last page.
+function NS.TogglePanel(name)
+    if panel:IsShown() and (not name or name == open) then panel:Hide() return end
+    panel:Show()
+    ShowPage(name or (open == "Settings" and "Rank") or open)
+end
+
+panel:SetScript("OnUpdate", function(self, elapsed)
+    self.t = (self.t or 0) + elapsed
+    if self.t < 1 then return end
+    self.t = 0
+    DrawHeader()
+    if draw[open] then draw[open]() end
+end)

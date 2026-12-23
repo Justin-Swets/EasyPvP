@@ -1,0 +1,22 @@
+## Interface: 16001
+## Title: EasyPvP
+## Notes: PvP helper for WoW: Forever - your PvP rank and weekly cap, Field of Honor weeklies, battleground reputations, PvP gear and its prices, match history, and a battleground box with capture timers and team calls.
+## Author: jswets
+## Version: @project-version@
+## SavedVariables: EasyPvPDB
+## IconTexture: Interface\AddOns\EasyPvP\Media\EasyPvPIcon
+## X-Category: PvP
+
+Data.lua
+Core.lua
+Look.lua
+Rank.lua
+History.lua
+Weekly.lua
+Battleground.lua
+Win.lua
+RewardData.lua
+Panel.lua
+Rewards.lua
+Box.lua
+Options.lua

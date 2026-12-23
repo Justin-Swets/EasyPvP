@@ -1,0 +1,19 @@
+# build output
+*.zip
+# OS / editor
+Thumbs.db
+.DS_Store
+*.swp
+
+# packager build output
+.release/
+
+# python cache
+__pycache__/
+
+# local pictures drawn by the tests
+preview/
+tools/icon_preview.png
+
+# game tables and textures for the tests
+data/

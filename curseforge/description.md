@@ -1,0 +1,55 @@
+# EasyPvP
+
+Everything about your PvP in one window: rank, weekly quests, battleground reputation, rewards and match history. Inside a battleground, a small box shows capture timers, who is winning and one-click team calls.
+
+## Features
+
+**Rank**
+- Rank Points to the next rank, and about how many battlegrounds that takes at your win rate.
+- How much still fits under this week's cap, and your win/loss record.
+
+**Weekly quests**
+- All ten Field of Honor quests: what each asks for, your progress, the Rank Points it pays and which one to do next.
+- Warns you when a quest's Rank Points won't fit under this week's cap.
+
+**Reputation**
+- Your standing with all four battleground factions, and about how many matches and hours until Exalted, based on your own recent matches.
+
+**Rewards**
+- Everything rank, Honor, marks and reputation buy: armor sets for your class, epic upgrades, rank 14 weapons and each battleground's reputation gear.
+- Prices and requirements at a glance, in red when you can't afford them yet and green when you qualify.
+- What a full set still costs, how many marks you're missing, and about how many battlegrounds that takes.
+- Hover for the item's tooltip, Ctrl-click to try it on, and mark the vendor on your map.
+
+**Match history**
+- Result, length, Rank Points, reputation, Honor and kills for every battleground, with your last seven days on top.
+
+**Battleground box** (only shown inside battlegrounds)
+- **Capture timers** for Arathi Basin, Darkspear Islands and Alterac Valley, with the map's own icons showing who holds each point.
+- **Flags:** who is carrying them, and about when they are back, in Warsong Gulch and Darkspear Islands.
+- **Win predictor** for Arathi Basin and Darkspear Islands: who wins, when, the final score and how many bases you need. Captures in progress are counted in.
+- **Team calls:** one click tells your team about a base (Inc, Inc 3+, Help, Safe) or the flag. Works in combat.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/epvp` | Open or close the window |
+| `/epvp weekly` | Field of Honor quests |
+| `/epvp rewards` | PvP gear and what it costs |
+| `/epvp history` | Your matches |
+| `/epvp config` | Settings |
+| `/epvp test` | A pretend battleground, to place the box where you want it |
+| `/epvp minimap` | Show or hide the minimap button |
+| `/epvp status` | Details to include when reporting a problem |
+
+**Minimap button:** left-click opens the window, right-click opens Settings. Drag it to move it.
+
+## Good to know
+
+- The number of battlegrounds needed, the time to Exalted and the win predictor are estimates.
+- Alterac Valley pays Honor but no Rank Points, so it is left out of the rank estimate.
+- The box can't be moved during combat. The game doesn't allow it for buttons that speak in chat.
+- Reward prices update to what the vendor really asks when you open a PvP vendor.
+
+Also by me: **EasyFish** (fishing) and **EasyGather** (mining and herbalism).

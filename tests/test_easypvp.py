@@ -1,0 +1,589 @@
+import sys, csv, os, re, json
+from lupa.lua51 import LuaRuntime
+A, DB = sys.argv[1], sys.argv[2]
+STUB = r'''
+clock, server = 100, 1000100
+printed, frames, world, pois, flags = {}, {}, {inside=false}, {}, {}
+side = "Horde"
+secretmode = false
+SECRET = setmetatable({}, {__eq=function() error("secret compare") end})
+function issecretvalue(v) return rawequal(v, SECRET) end
+function GetTime() return clock end
+function GetServerTime() return math.floor(server) end
+function time() return math.floor(server) end
+function adv(n) clock = clock + n; server = server + n end
+UISpecialFrames, SlashCmdList = {}, {}
+tinsert = table.insert
+function strtrim(s) return (s:match("^%s*(.-)%s*$")) end
+DEFAULT_CHAT_FRAME = { AddMessage=function(_, m) printed[#printed+1]=m end }
+combat=false
+function InCombatLockdown() return combat end
+local M = {}
+-- strict: only widget methods that exist in the game
+for n in ([[SetMovable EnableMouse EnableMouseWheel SetClampedToScreen RegisterForDrag SetWordWrap SetShadowOffset SetShadowColor SetHitRectInsets AddMaskTexture
+ SetFrameStrata SetFrameLevel RegisterForClicks SetHighlightTexture StartMoving SetOwner AddLine]]):gmatch("%S+") do M[n]=function() end end
+local function guard(o, what) assert(not (combat and o.protected), "ACTION BLOCKED in combat: "..what) end
+local function protect(o) while o and not o.protected do o.protected=true; for _,p in ipairs(o.pts) do protect(p[2]) end o=o.parent end end
+function M:StopMovingOrSizing() guard(self,"StopMoving") end
+function M:SetSize(w,h) guard(self,"SetSize"); assert(type(w)=="number" and type(h)=="number"); self.w,self.h=w,h end
+function M:SetWidth(w) guard(self,"SetWidth"); self.w=w end
+function M:SetPoint(p,...) guard(self,"SetPoint"); local a={...}
+ local rel,rp,x,y=self.parent,p,0,0
+ if type(a[1])=="table" then rel=a[1]; if type(a[2])=="string" then rp,x,y=a[2],a[3] or 0,a[4] or 0 else x,y=a[2] or 0,a[3] or 0 end
+ elseif type(a[1])=="number" then x,y=a[1],a[2] end
+ for i=#self.pts,1,-1 do if self.pts[i][1]==p then table.remove(self.pts,i) end end
+ self.pts[#self.pts+1]={p,rel,rp,x,y}; if self.protected then protect(rel) end end
+function M:ClearAllPoints() guard(self,"ClearAllPoints"); self.pts={} end
+function M:SetAllPoints(o) o=o or self.parent; self.pts={{"TOPLEFT",o,"TOPLEFT",0,0},{"BOTTOMRIGHT",o,"BOTTOMRIGHT",0,0}} end
+function M:GetPoint() local p=self.pts[1]; return p[1],p[2],p[3],p[4],p[5] end
+function M:SetText(t) assert(type(t)=="string" or type(t)=="number", "SetText "..type(t)); assert(self.font or not self.isText,"no font"); self.text=tostring(t) end
+function M:SetFont(f,s) assert(type(f)=="string"); self.font=s end
+function M:SetJustifyH(j) self.just=j end
+function M:SetTextColor(r,g,b) self.color={r,g,b,1} end
+function M:SetVertexColor(r,g,b,a) self.color={r,g,b,a or 1} end
+function M:SetColorTexture(r,g,b,a) self.color={r,g,b,a or 1}; self.tex="flat" end
+function M:SetAlpha(a) self.alpha=a end
+function M:SetTexture(t) self.tex=t self.atlas=nil if type(t)=='string' then textures[t]=true end end
+textures={}
+function M:SetTexCoord(a,b,c,d) assert(type(a)=="number" and d); self.tc={a,b,c,d} end
+function M:SetAtlas(a) assert(type(a)=="string"); atlases[a]=true; self.atlas=a self.tex=nil end
+function M:SetDesaturated(v) self.desat=v end
+function M:SetStatusBarTexture(t) assert(self.kind=="StatusBar"); self.sbtex=t end
+function M:SetMinMaxValues() assert(self.kind=="StatusBar") end
+function M:SetStatusBarColor(r,g,b) assert(self.kind=="StatusBar" and b); self.sbcol={r,g,b} end
+function M:SetValue(v) assert(self.kind=="StatusBar" and type(v)=="number" and v==v); self.value=v end
+function M:SetNormalFontObject(f) assert(self.kind=="Button" and type(f)=="string") end
+M.SetHighlightFontObject=M.SetNormalFontObject
+function M:SetChecked(v) assert(self.kind=="CheckButton"); self.checked=v end
+atlases={}
+function M:LockHighlight() self.lock=true end function M:UnlockHighlight() self.lock=false end
+function M:SetItemByID(id) assert(items[id]); self.item=id end
+function M:SetAttribute(k,v) guard(self,"SetAttribute"); self.attr[k]=v end
+function M:Show() guard(self,"Show"); if not self.shown then self.shown=true; if self.s.OnShow then self.s.OnShow(self) end end
+ for _,c in ipairs(self.kids) do if c.shown and c.s.OnShow then c.s.OnShow(c) end end end
+function M:Hide() guard(self,"Hide"); self.shown=false end
+function M:IsShown() return self.shown end
+function M:GetWidth() return self.w or 140 end
+function M:SetScript(k,f) self.s[k]=f end
+function M:HookScript(k,f) local o=self.s[k]; self.s[k]=function(...) if o then o(...) end f(...) end end
+function M:RegisterEvent(e) self.ev[e]=true end
+function M:UnregisterEvent(e) self.ev[e]=nil end
+all={}
+local function W(parent,kind) local o=setmetatable({s={},ev={},pts={},kids={},attr={},shown=true,parent=parent,kind=kind,n=#all},{__index=M}); all[#all+1]=o; if parent and parent.kids then table.insert(parent.kids,o) end return o end
+function M:CreateTexture(_,layer,_,lv) local t=W(self,"tex"); t.layer,t.lv=layer or "ARTWORK",lv or 0; return t end
+function M:CreateMaskTexture() return W(nil,"mask") end
+function M:CreateFontString() local t=W(self,"text"); t.isText=true; return t end
+UIParent=W(nil,"root")
+GameFontNormal={GetFont=function() return "Fonts\\FRIZQT__.TTF",12,"" end}
+SOUNDKIT={IG_CHARACTER_INFO_TAB=1,IG_MAINMENU_OPTION_CHECKBOX_ON=2} function PlaySound(k) assert(k) end
+C_Minimap={GetPOITextureCoords=function(i) local x,y=i%14*18,math.floor(i/14)*18 return x/256,(x+18)/256,y/512,(y+18)/512 end}
+function PanelTemplates_SelectTab(t) t.sel=true end function PanelTemplates_DeselectTab(t) t.sel=false end
+date=os.date
+honor=1000 hks=5
+C_AddOns={GetAddOnMetadata=function() return 'v2.3.0' end}
+C_CurrencyInfo={GetCurrencyInfo=function(id) assert(id==1792); return {quantity=honor,maxQuantity=25000,iconFileID=HONORICON} end}
+function GetPVPSessionStats() return hks end
+level=60 function UnitLevel() return level end
+items, bag, money, vendor = {}, {}, 0, {}
+class="WARRIOR" function UnitClass() return "x",class end
+function GetMoney() return money end
+C_Item={GetItemInfoInstant=function(id) local i=items[id]; if not i then return end return id,"",i.kind,i.slot,i.icon,i.class,i.sub end,
+ GetItemInfo=function(id) local i=items[id]; if i and i.loaded~=false then return i.name,"|Hitem:"..id.."|h",i.q,i.ilvl,i.req end end,
+ RequestLoadItemDataByID=function(id) assert(items[id]); asked[id]=true end, GetItemCount=function(id,bank) assert(bank); return bag[id] or 0 end,
+ GetItemIconByID=function(id) return items[id].icon end, GetItemQualityColor=function(q) local c=({[0]={.6,.6,.6},{1,1,1},{.12,1,0},{0,.44,.87},{.64,.21,.93}})[q] return c[1],c[2],c[3] end}
+C_MerchantFrame={GetItemInfo=function(i) local v=vendor[i]; return {price=v.money or 0,stackCount=v.n or 1} end}
+function GetMerchantNumItems() return #vendor end function GetMerchantItemID(i) return vendor[i].id end
+function GetMerchantItemCostInfo(i) return #(vendor[i].cost or {}) end
+function GetMerchantItemCostItem(i,j) local c=vendor[i].cost[j]; return 1,c[1],c[2] end
+UiMapPoint={CreateFromCoordinates=function(m,x,y) assert(x<1 and y<1) return {m,x,y} end}
+quests, qdone, qlog, asked = {}, {}, {}, {}
+C_DateAndTime={GetSecondsUntilWeeklyReset=function() return 100000 end}
+C_QuestLog={IsQuestFlaggedCompleted=function(id) return qdone[id-96911] or false end, IsOnQuest=function(id) return qlog[id-96911]~=nil end,
+ ReadyForTurnIn=function(id) local q=qlog[id-96911]; return q and q[1]>=q[2] end, RequestLoadQuestByID=function(id) asked[id]=true end,
+ GetQuestObjectives=function(id) local q=qlog[id-96911] or quests[id-96911]; return q and {{text=q[1].."/"..q[2].." "..(q[3] or "Things"),numFulfilled=q[1],numRequired=q[2]}} or {} end,
+ GetQuestRewardCurrencies=function(id) local q=quests[id-96911]; return q and {{currencyID=1792,totalRewardAmount=300},{currencyID=3468,totalRewardAmount=q[4]}} or {} end}
+timers={}
+C_Timer={After=function(n,f) timers[#timers+1]={clock+n,f} end}
+function UnitName() return "Me" end
+function GetRealmName() return "Realm" end
+local backdrop={SetBackdrop=function(o,b) o.bd=b end,SetBackdropColor=function(o,r,g,b,a) assert(b) o.bdc={r,g,b,a or 1} end,SetBackdropBorderColor=function(o,r,g,b,a) assert(b) o.bde={r,g,b,a or 1} end}
+local function label(o,size,font) local t=W(o,"text"); t.isText=true t.font=size t.just="CENTER" t.color=font; t:SetPoint("CENTER",0,0) return t end
+TEMPLATES={
+ BackdropTemplate=function(f) for k,v in pairs(backdrop) do f[k]=v end end,
+ InsetFrameTemplate=function() end,
+ SecureActionButtonTemplate=function(f) protect(f) end,
+ UIPanelButtonTemplate=function(f) f.SetText=function(o,t) o.lab=o.lab or label(o,10,{1,.82,0,1}); o.lab.text=t end end,
+ UICheckButtonTemplate=function(f) end,
+ PanelTabButtonTemplate=function(f) f.h=32; f.SetText=function(o,t) o.lab=o.lab or label(o,10,{1,.82,0,1}); o.lab.text=t; o.w=math.max(72,#t*7+30) end end,
+ PortraitFrameTemplate=function(f)
+  local c=W(f,"Frame"); f.PortraitContainer=c; c:SetSize(1,1) c:SetPoint("TOPLEFT",0,0)
+  c.portrait=c:CreateTexture(nil,"OVERLAY"); c.portrait:SetSize(62,62) c.portrait:SetPoint("TOPLEFT",-5,7)
+  local t=label(f,12,{1,.82,0,1}); t:ClearAllPoints() t:SetPoint("TOP",0,-5)
+  f.SetTitle=function(_,x) assert(type(x)=="string") t.text=x end
+  f.SetPortraitAtlasRaw=function(_,a) c.portrait:SetAtlas(a) end f.SetPortraitToAsset=function(_,a) c.portrait:SetTexture(a) end end }
+function CreateFrame(kind,name,parent,tmpl) local f=W(parent,kind); f.tmpl=tmpl; frames[#frames+1]=f; if name then _G[name]=f end
+ if tmpl then for t in tmpl:gmatch("[^, ]+") do assert(TEMPLATES[t],"no template "..t)(f) end end return f end
+Minimap, GameTooltip = W(), W()
+function fire(e, ...) for _,f in ipairs(frames) do if f.ev[e] and f.s.OnEvent then f.s.OnEvent(f,e,...) end end end
+function tick(n) for i=1,n*2 do adv(0.5); for i=#timers,1,-1 do if timers[i][1]<=clock then table.remove(timers,i)[2]() end end for _,f in ipairs(frames) do if f.s.OnUpdate and f.shown then f.s.OnUpdate(f,0.5) end end end end
+function UnitFactionGroup() return side end
+function UnitSex() return 2 end
+function GetText(k) return _G[k] end
+PVP_RANK_0_NAME, PVP_RANK_5_0, PVP_RANK_6_0, PVP_RANK_18_0 = "Civilian","Scout","Grunt","High Warlord"
+FACTION_STANDING_LABEL4, FACTION_STANDING_LABEL6, FACTION_STANDING_LABEL8 = "Neutral","Honored","Exalted"
+CUM = {[0]=0,750,1650,2700,3900}
+prog = {renownLevel=1,renownReputationEarned=300,renownLevelThreshold=900,maxLevel=14,currentWeekProgressiveMaxLevel=3,previousWeekProgressiveMaxLevel=2,weekNumber=3}
+C_MajorFactions = {GetMajorFactionProgressionInfo=function(id) assert(id==2800); return prog end, GetTotalReputationForRenownLevel=function(_,l) return CUM[l] end}
+reps = {[889]={name="Warsong Outriders",reaction=6,currentReactionThreshold=9000,nextReactionThreshold=21000,currentStanding=12000},
+        [510]={name="The Defilers",reaction=8,currentReactionThreshold=42000,nextReactionThreshold=42000,currentStanding=42500}}
+C_Reputation = {GetFactionDataByID=function(id) return reps[id] end}
+function IsInInstance() return world.inside, world.inside and "pvp" or "none" end
+function GetInstanceInfo() return "x","pvp",0,"",0,0,false,world.id or 0 end
+C_AreaPoiInfo = {GetAreaPOIForMap=function(m) askedMap=m; local t={} for id in pairs(pois) do t[#t+1]=id end return t end,
+ GetAreaPOIInfo=function(m,id) return {name=nil,textureIndex=secretmode and SECRET or pois[id]} end}
+wid={}
+local function get(id) return wid[id] end
+C_UIWidgetManager={GetIconAndTextWidgetVisualizationInfo=get,GetDoubleStateIconRowVisualizationInfo=get,GetDoubleStatusBarWidgetVisualizationInfo=get}
+function di(a,h,sa,sh) local function i(c) return {{iconState=1,state2Tooltip="Alliance has captured Ruins"},{iconState=c and 1 or 0,state2Tooltip=""}} end
+ wid[7860]={leftIcons=i(a),rightIcons=i(h)} wid[7467]={leftBarValue=sa,rightBarValue=sh,leftBarMax=2000} end
+function said() return table.concat(printed,"\n"):gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","") end
+C_Map=C_Map or {} C_Map.CanSetUserWaypointOnMap=function() return waypoints end C_Map.SetUserWaypoint=function(p) waypoint=p end
+'''
+ORDER=[l.strip() for l in open(f'{A}/EasyPvP.toc',encoding='utf8') if l.strip().endswith('.lua')]
+def _items():
+    I=load_items(); slot={'0':'','1':'HEAD','2':'NECK','3':'SHOULDER','5':'CHEST','6':'WAIST','7':'LEGS','8':'FEET','9':'WRIST','10':'HAND','11':'FINGER','12':'TRINKET','13':'WEAPON','14':'SHIELD','15':'RANGED','16':'CLOAK','17':'2HWEAPON','18':'BAG','19':'TABARD','20':'ROBE','21':'WEAPONMAINHAND','22':'WEAPONOFFHAND','23':'HOLDABLE','26':'RANGEDRIGHT'}
+    names=dict(HEAD='Head',NECK='Neck',SHOULDER='Shoulder',CHEST='Chest',WAIST='Waist',LEGS='Legs',FEET='Feet',WRIST='Wrist',HAND='Hands',FINGER='Finger',TRINKET='Trinket',WEAPON='One-Hand',SHIELD='Off Hand',RANGED='Ranged',CLOAK='Back',BAG='Bag',TABARD='Tabard',ROBE='Chest',WEAPONMAINHAND='Main Hand',WEAPONOFFHAND='Off Hand',HOLDABLE='Held In Off-hand',RANGEDRIGHT='Ranged'); names['2HWEAPON']='Two-Hand'
+    out=[f'INVTYPE_{k}="{v}"' for k,v in names.items()]+['HONORICON=132147','FACTION_STANDING_LABEL5="Friendly" FACTION_STANDING_LABEL6="Honored" FACTION_STANDING_LABEL7="Revered" FACTION_STANDING_LABEL8="Exalted"']
+    for i,x in I.items(): out.append(f'items[{i}]={{name={json.dumps(x["Display_lang"])},slot="{"INVTYPE_"+slot[x["InventoryType"]] if x["InventoryType"]!="0" else ""}",icon={x["icon"]},class={x["c"]},sub={x["s"]},kind={json.dumps(x["kind"])},q={x["OverallQualityID"]},ilvl={x["ItemLevel"]},req={x["RequiredLevel"]}}}')
+    return '\n'.join(out)
+def load_items():
+    ids=set(re.findall(r'\b\d{5,6}\b',open(f'{A}/RewardData.lua',encoding='utf8').read()+open(f'{A}/Rewards.lua',encoding='utf8').read()))
+    rd=lambda t: csv.DictReader(open(f'{DB}/{t}.csv',encoding='utf8'))
+    sub={(r['ClassID'],r['SubClassID']):r['VerboseName_lang'] or r['DisplayName_lang'] for r in rd('ItemSubClass')}
+    I={r['ID']:dict(r) for r in rd('ItemSparse') if r['ID'] in ids}
+    for r in rd('Item'):
+        if r['ID'] in I: I[r['ID']].update(c=r['ClassID'],s=r['SubclassID'],icon=r['IconFileDataID'],kind=sub.get((r['ClassID'],r['SubclassID']),''))
+    return I
+ITEMS=_items()
+def boot(db=None, pre=''):
+    L=LuaRuntime(unpack_returned_tuples=True); L.execute(STUB)
+    L.execute(ITEMS)
+    if db: L.execute(db)
+    L.execute(pre)
+    L.execute('NS={}'); load=L.eval('function(src,n) local f=assert(loadstring(src,n)); f("EasyPvP",NS) end')
+    for f in ORDER: load(open(f'{A}/{f}',encoding='utf8').read(),'@'+f)
+    L.execute('fire("ADDON_LOADED","EasyPvP") fire("PLAYER_ENTERING_WORLD",true,false)')
+    return L
+import re
+from PIL import Image, ImageDraw, ImageFont
+_f={}
+S_=os.path.dirname(DB)                       # where game art for the previews and the game's font were put
+FRIZ=os.path.join(S_,'art','friz.ttf'); FRIZ=FRIZ if os.path.exists(FRIZ) else 'C:/Windows/Fonts/arial.ttf'
+def font(sz):
+    k=round(sz*4)
+    if k not in _f: _f[k]=ImageFont.truetype(FRIZ,k)
+    return _f[k]
+plain=lambda t: re.sub(r'\|c[0-9a-f]{8}|\|r','',t)
+def tw(o): return font(o.font).getlength(plain(o.text or ''))/4+1
+def visible(o):
+    while o is not None:
+        if not o.shown: return False
+        o=o.parent
+    return True
+def solve(o,C):
+    if o.n in C: return C[o.n]
+    if o.kind=='root': C[o.n]=(0,0,1600,900); return C[o.n]
+    C[o.n]=None; ex,ey={},{}                 # x right, y down
+    for p in o.pts.values():
+        r=solve(p[2],C)
+        if not r: continue
+        fx=0 if 'LEFT' in p[3] else 1 if 'RIGHT' in p[3] else .5; fy=0 if 'TOP' in p[3] else 1 if 'BOTTOM' in p[3] else .5
+        x,y=r[0]+(r[2]-r[0])*fx+p[4], r[1]+(r[3]-r[1])*fy-p[5]
+        ex['l' if 'LEFT' in p[1] else 'r' if 'RIGHT' in p[1] else 'c']=x
+        ey['t' if 'TOP' in p[1] else 'b' if 'BOTTOM' in p[1] else 'c']=y
+    w=o.w or (tw(o) if o.isText else 0); h=o.h or (o.font*1.1 if o.isText else 0)
+    def axis(e,a,b,s):
+        if a in e and b in e: return e[a],e[b]
+        if a in e: return e[a],e[a]+s
+        if b in e: return e[b]-s,e[b]
+        return e.get('c',0)-s/2,e.get('c',0)+s/2
+    x0,x1=axis(ex,'l','r',w); y0,y1=axis(ey,'t','b',h); C[o.n]=(x0,y0,x1,y1) if o.pts and len(o.pts) else None
+    return C[o.n]
+def texts(L):
+    C={}; out=[]
+    for o in L.globals().all.values():
+        if o.isText and o.text and visible(o):
+            r=solve(o,C)
+            if r: out.append((o,r))
+    return out,C
+def text(L):
+    """every visible line, texts of one frame at one height joined with ' | '"""
+    g={}
+    for o,r in texts(L)[0]: g.setdefault((o.parent.n,round((r[1]+r[3])/8)),[]).append((r[0],plain(o.text)))
+    return '\n'.join(' | '.join(t for _,t in sorted(v)) for v in g.values())+'\n'
+def check_layout(L):
+    """no text may leave its window's cards, or run into another text"""
+    ts,C=texts(L); boxes=[]
+    for o,r in ts:
+        w=tw(o); x0=r[2]-w if o.just=='RIGHT' else r[0] if o.just=='LEFT' else (r[0]+r[2]-w)/2
+        room=r[2]-r[0]
+        assert w<=room+1.5, f'cut off: {plain(o.text)!r} needs {w:.0f}, has {room:.0f}'
+        p=solve(o.parent.parent if o.parent.kind=='CheckButton' else o.parent,C); b=(x0,r[1]+1,x0+w,r[3]-1)
+        assert b[0]>=p[0]-.5 and b[2]<=p[2]+.5 and b[1]>=p[1]-1 and b[3]<=p[3]+1, f'outside its frame: {plain(o.text)!r} {b} {p}'
+        for q,c in boxes:
+            assert b[2]<=c[0] or c[2]<=b[0] or b[3]<=c[1] or c[3]<=b[1], f'overlap: {plain(o.text)!r} / {plain(q.text)!r}'
+        boxes.append((o,b))
+    for o in L.globals().all.values():
+        if o.kind=='Button' and visible(o) and 'UIPanelButton' in (o.tmpl or ''):
+            c=solve(o,C)
+            for q,b in boxes:
+                if q.parent is not o and q.parent.parent is not o and q.parent is o.parent:
+                    assert b[2]<=c[0] or c[2]<=b[0] or b[3]<=c[1]+1 or c[3]<=b[1]+1, f'button over text: {plain(q.text)!r} {b} {c}'
+def render(L,roots,path,bg=(58,64,54)):
+    """draws the windows with the game's own textures (read by atlas.py)"""
+    import atlas as T
+    from PIL import ImageChops, ImageOps
+    C={}; S=2; G=L.globals(); rs=[G[r] for r in roots if G[r].shown]
+    R=[solve(r,C) for r in rs]; ox,oy=min(r[0] for r in R)-24,min(r[1] for r in R)-24
+    im=Image.new('RGBA',(int((max(r[2] for r in R)-ox+24)*S),int((max(r[3] for r in R)-oy+44)*S)),bg+(255,))
+    def put(t,x0,y0,x1,y1,tint=None,al=1,desat=False):
+        w,h=round((x1-x0)*S),round((y1-y0)*S)
+        if w<1 or h<1: return
+        t=t.convert('RGBA').resize((w,h),Image.LANCZOS)
+        if desat: a=t.getchannel('A'); t=ImageOps.grayscale(t).convert('RGBA'); t.putalpha(a)
+        if tint or al!=1:
+            c=list(tint or (1,1,1)); t=ImageChops.multiply(t,Image.new('RGBA',t.size,tuple(int(min(1,v)*255) for v in c[:3])+(int(255*al*(c[3] if len(c)>3 else 1)),)))
+        x,y=round((x0-ox)*S),round((y0-oy)*S); lay=Image.new('RGBA',im.size,(0,0,0,0)); lay.paste(t,(x,y)); im.alpha_composite(lay)
+    def tile(t,x0,y0,x1,y1,tint=None,al=1,size=None):
+        w,h=int(x1-x0),int(y1-y0); u=t.resize((size,size)) if size else t; o=Image.new('RGBA',(w,h))
+        for i in range(0,w,u.width):
+            for j in range(0,h,u.height): o.paste(u,(i,j))
+        put(o,x0,y0,x1,y1,tint,al)
+    def nine(r,p,k):          # corners and edges of a NineSlice layout: names and offsets
+        d={}
+        for q,(n,dx,dy) in p.items(): t=T.atlas(n); d[q]=(t,t.width*k,t.height*k,dx,dy)
+        x0,y0,x1,y1=r; t,w,h,dx,dy=d['tl']; a=(x0+dx,y0-dy); put(t,a[0],a[1],a[0]+w,a[1]+h); tl=(a[0],a[1],w,h)
+        t,w,h,dx,dy=d['tr']; b=(x1+dx-w,y0-dy); put(t,*b,b[0]+w,b[1]+h); tr=(*b,w,h)
+        t,w,h,dx,dy=d['bl']; c=(x0+dx,y1-dy-h); put(t,*c,c[0]+w,c[1]+h); bl=(*c,w,h)
+        t,w,h,dx,dy=d['br']; e=(x1+dx-w,y1-dy-h); put(t,*e,e[0]+w,e[1]+h)
+        put(d['t'][0],tl[0]+tl[2],tl[1],tr[0],tl[1]+d['t'][2]); put(d['b'][0],bl[0]+bl[2],bl[1],e[0],bl[1]+d['b'][2])
+        put(d['l'][0],tl[0],tl[1]+tl[3],tl[0]+d['l'][1],bl[1]); put(d['r'][0],x1+d['tr'][3]-d['r'][1],tr[1]+tr[3],x1+d['tr'][3],e[1])
+    def border(r,f,e,c):      # classic edge file: left right top bottom topleft topright bottomleft bottomright
+        t=T.file(f); n=t.height; P=[t.crop((i*n,0,i*n+n,n)) for i in range(8)]; x0,y0,x1,y1=r; al=c[3]; c=c[:3]
+        if al<=0: return
+        put(P[0],x0,y0+e,x0+e,y1-e,c,al); put(P[1],x1-e,y0+e,x1,y1-e,c,al); put(P[2].rotate(-90),x0+e,y0,x1-e,y0+e,c,al); put(P[3].rotate(-90),x0+e,y1-e,x1-e,y1,c,al)
+        put(P[4],x0,y0,x0+e,y0+e,c,al); put(P[5],x1-e,y0,x1,y0+e,c,al); put(P[6],x0,y1-e,x0+e,y1,c,al); put(P[7],x1-e,y1-e,x1,y1,c,al)
+    def words(o):
+        x0,y0,x1,y1=[(v-(ox if i%2==0 else oy))*S for i,v in enumerate(solve(o,C))]; w=tw(o)*S
+        x=x1-w if o.just=='RIGHT' else (x0+x1-w)/2 if o.just=='CENTER' else x0
+        col=tuple(int(c*255) for c in list(o.color.values())[:3]); cur=col; f=ImageFont.truetype(FRIZ,round(o.font*S)); d=ImageDraw.Draw(im)
+        for part in re.split(r'(\|c[0-9a-f]{8}|\|r)',o.text or ''):
+            if part.startswith('|c'): cur=tuple(int(part[i:i+2],16) for i in(4,6,8)); continue
+            if part=='|r': cur=col; continue
+            for k,c in ((S,(0,0,0)),(0,cur)): d.text((x+k,(y0+y1)/2+k),part,font=f,fill=c,anchor='lm')
+            x+=f.getlength(part)
+    M_={'tl':('UI-Frame-PortraitMetal-CornerTopLeft',-13,16),'tr':('UI-Frame-Metal-CornerTopRight',2,16),'bl':('UI-Frame-Metal-CornerBottomLeft',-13,-8),'br':('UI-Frame-Metal-CornerBottomRight',2,-8),'t':('_UI-Frame-Metal-EdgeTop',0,0),'b':('_UI-Frame-Metal-EdgeBottom',0,0),'l':('!UI-Frame-Metal-EdgeLeft',0,0),'r':('!UI-Frame-Metal-EdgeRight',0,0)}
+    I_={'tl':('UI-Frame-InnerTopLeft',0,0),'tr':('UI-Frame-InnerTopRight',0,0),'bl':('UI-Frame-InnerBotLeftCorner',0,-1),'br':('UI-Frame-InnerBotRight',0,-1),'t':('_UI-Frame-InnerTopTile',0,0),'b':('_UI-Frame-InnerBotTile',0,0),'l':('!UI-Frame-InnerLeftTile',0,0),'r':('!UI-Frame-InnerRightTile',0,0)}
+    def walk(o):
+        if not o.shown: return
+        r=solve(o,C); m=o.tmpl or ''; late=[]
+        if r and 'PortraitFrame' in m: tile(T.file('Interface\\FrameGeneral\\UI-Background-Rock'),r[0]+2,r[1]+21,r[2]-2,r[3]-2)
+        if r and 'InsetFrame' in m: tile(T.file('Interface\\FrameGeneral\\UI-Background-Marble'),*r); nine(r,I_,1)
+        if r and o.bd:
+            e=o.bd.insets.left; b=(r[0]+e,r[1]+e,r[2]-e,r[3]-e); c=list(o.bdc.values())
+            if 'WHITE' in o.bd.bgFile: put(Image.new('RGBA',(4,4),(255,)*4),*b,c[:3],c[3])
+            else: tile(T.file(o.bd.bgFile),*b,c[:3],c[3],o.bd.tileSize)
+            border(r,o.bd.edgeFile,o.bd.edgeSize,list(o.bde.values()))
+        if r and 'UIPanelButton' in m:
+            t=T.file('Interface\\Buttons\\UI-Panel-Button-Up'); q=t.crop((0,0,80,22)); w=r[2]-r[0]
+            put(q.crop((0,0,12,22)),r[0],r[1],r[0]+12,r[3]); put(q.crop((12,0,68,22)),r[0]+12,r[1],r[2]-12,r[3]); put(q.crop((68,0,80,22)),r[2]-12,r[1],r[2],r[3])
+        if r and o.lock: put(T.file('Interface\\Buttons\\UI-Panel-Button-Highlight').crop((0,0,80,22)).point(lambda v:v),*r,None,.55)
+        if r and 'PanelTab' in m:
+            k='activetab' if o.sel else 'tab'; a,b,c=T.atlas(f'uiframe-{k}-left'),T.atlas(f'_uiframe-{k}-center'),T.atlas(f'uiframe-{k}-right'); h=a.height
+            put(a,r[0]-2,r[1],r[0]+33,r[1]+h); put(c,r[2]-30,r[1],r[2]+7,r[1]+h); put(b,r[0]+33,r[1],r[2]-30,r[1]+h)
+        if r and 'UICheckButton' in m:
+            put(T.file('Interface\\Buttons\\UI-CheckBox-Up'),*r)
+            if o.checked: put(T.file('Interface\\Buttons\\UI-CheckBox-Check'),*r)
+        if r and o.kind=='StatusBar' and (o.value or 0)>0: put(T.file(o.sbtex),r[0],r[1],r[0]+(r[2]-r[0])*o.value,r[3],list(o.sbcol.values()))
+        kids=list(o.kids.values()); order={'BACKGROUND':0,'BORDER':1,'ARTWORK':2,'OVERLAY':3}
+        for k in sorted([k for k in kids if k.kind=='tex' and k.shown],key=lambda k:(order[k.layer],k.lv)):
+            q=solve(k,C)
+            if not q or not(k.atlas or k.tex): continue
+            if k.atlas: t=T.atlas(k.atlas)
+            elif not isinstance(k.tex,str): t=T.blp(str(k.tex))
+            elif 'AddOns' in k.tex: t=Image.open(f'{A}/Media/EasyPvPIcon.tga')
+            else: t=T.file(k.tex)
+            if k.tc and not k.atlas: a,b,c,d=k.tc.values(); t=t.crop((round(a*t.width),round(c*t.height),round(b*t.width),round(d*t.height)))
+            put(t,*q,list(k.color.values()) if k.color else None,k.alpha or 1,k.desat)
+        for k in kids:
+            if k.kind not in('tex','text') and k is not o.PortraitContainer: walk(k)
+        if 'PortraitFrame' in m:
+            walk(o.PortraitContainer); nine(r,M_,.5); put(T.atlas('RedButton-Exit'),r[2]-28,r[1]-3,r[2],r[1]+25)
+        for k in kids:
+            if k.isText and k.shown and k.text: words(k)
+    for r in rs: walk(r)
+    im.convert('RGB').save(path)
+def get(L,fn):
+    if fn=='text': return text(L)
+    t=L.eval(fn+'()'); return t[0] if isinstance(t,tuple) else t
+def has(L,s,fn='text'):
+    t=get(L,fn); assert s in t, f'missing {s!r} in:\n{t}'
+def hasnt(L,s,fn='text'):
+    t=get(L,fn); assert s not in t, f'unexpected {s!r} in:\n{t}'
+AB='world={inside=true,id=529} pois={[1609]=36,[1615]=28,[1621]=25,[1624]=16,[1631]=35} fire("PLAYER_ENTERING_WORLD",false,false) tick(1)'
+def t_world():
+    L=boot(); assert L.eval('EasyPvPStatus.shown') is False and L.eval('EasyPvPPanel.shown') is False
+    L.execute('EasyPvPMinimapButton.s.OnClick(nil,"LeftButton")'); assert L.eval('EasyPvPPanel.shown') and not L.eval('EasyPvPStatus.shown')
+    has(L,'Scout  Rank 1'); has(L,'Next: Grunt, Rank 2'); has(L,'300 / 900 Rank Points'); has(L,'1,650'); has(L,'to go, rank 3'); has(L,'Honor  1,000 / 25,000'); check_layout(L)
+    L.execute('prog.renownReputationEarned=400 reps[889].currentStanding=12250 fire("UPDATE_FACTION") tick(2)'); has(L,'400 / 900 Rank Points'); has(L,'+100 this session')
+    L.execute('NS.TogglePanel("Reputation")'); has(L,'Warsong Gulch'); has(L,'3,250 / 12,000'); has(L,'+250 this session   Honored'); has(L,'Arathi Basin | Exalted'); has(L,'Not met yet'); hasnt(L,'/ 900'); check_layout(L)
+    L.execute('NS.TogglePanel("Rank") prog.renownLevel=3 prog.renownReputationEarned=0 prog.renownLevelThreshold=1200 tick(2)'); has(L,'Reached')
+    L.execute('prog.renownLevel=0 prog.renownReputationEarned=5 prog.renownLevelThreshold=750 tick(2)'); has(L,'Civilian'); has(L,'5 / 750')
+    L.execute('prog.renownLevel=14 prog.renownLevelThreshold=0 tick(2)'); has(L,'High Warlord  Rank 14'); has(L,'Highest rank reached'); check_layout(L)
+    L.execute('prog=nil tick(2)'); has(L,'Rank not available yet'); check_layout(L)
+    L.execute('NS.TogglePanel("Rank")'); assert not L.eval('EasyPvPPanel.shown')
+def t_ab():
+    L=boot(); L.execute(AB); assert L.eval('askedMap')==1461
+    has(L,'Blacksmith'); has(L,'held | 1 | 2'); check_layout(L)
+    L.execute('pois[1609]=nil pois[1612]=37 tick(1)'); has(L,'Stables | 1:0'); has(L,'Stables assaulted by Alliance - captured in 1:01','said'); check_layout(L)
+    L.execute('tick(30)'); has(L,'Stables | 0:3')
+    L.execute('tick(29)'); has(L,'Stables | 0:0')
+    L.execute('tick(3)'); has(L,'Stables | now')
+    L.execute('pois[1612]=nil pois[1610]=38 tick(1)'); hasnt(L,'Stables |'); has(L,'held | 2 | 2'); has(L,'Stables captured by Alliance','said')
+    L.execute('pois[1610]=nil pois[1613]=39 tick(1) pois[1613]=nil pois[1610]=38 tick(1)'); has(L,'Stables defended by Alliance','said')
+    L.execute('pois[1610]=nil pois[1613]=39 tick(20) pois[1613]=nil pois[1612]=37 tick(1)'); has(L,'Stables | 1:0')
+    L.execute('fire("PVP_MATCH_COMPLETE") tick(1)'); hasnt(L,'1:0')
+BTN='(function() local t={} for _,f in ipairs(all) do if f.attr.type=="macro" then local v,p=f.shown,f.parent while p do v=v and p.shown p=p.parent end if v then t[#t+1]=f end end end return t end)()'
+def t_calls():
+    L=boot(); L.execute(AB); b=list(L.eval(BTN).values()); assert len(b)==5*4+4,len(b)
+    m=[x.attr.macrotext for x in b]; assert m[0]=='/i Incoming at Stables!' and '/i Farm is safe.' in m and all(x.startswith('/i ') and len(x)<=255 for x in m),m
+    # a whole match in combat: the stub errors on anything the game would block
+    L.execute('combat=true pois[1609]=nil pois[1612]=37 tick(20) pois[1612]=nil pois[1610]=38 pois[1615]=nil pois[1618]=29 tick(3)'); has(L,'Blacksmith | 0:5')
+    L.execute('SlashCmdList.EASYPVP("config") NS.db.calls=false NS.ApplyVisibility() tick(1)'); assert len(list(L.eval(BTN).values()))==24
+    L.execute('combat=false tick(1)'); assert len(list(L.eval(BTN).values()))==0; check_layout(L)
+    L.execute('NS.db.calls=true tick(1) combat=true world={inside=false} fire("PLAYER_ENTERING_WORLD",false,false) tick(2)'); assert L.eval('EasyPvPStatus.shown') and not L.eval('EasyPvPInfo.shown')
+    L.execute('combat=false tick(1)'); assert not L.eval('EasyPvPStatus.shown')
+    # reload during combat: timers still show, the buttons follow after the fight
+    L=boot('combat=true EasyPvPDB={match={id=529,t=1000095,points={[1]={state="contested",owner="Alliance",since=1000080}}}}','world={inside=true,id=529} pois={[1612]=37}')
+    L.execute('tick(1)'); has(L,'Stables | 0:40'); assert not L.eval('EasyPvPStatus.shown'); L.execute('combat=false tick(1)'); assert L.eval('EasyPvPStatus.shown')
+    # dragging when combat starts
+    L.execute('EasyPvPStatus.s.OnDragStart(EasyPvPStatus) fire("PLAYER_REGEN_DISABLED") combat=true EasyPvPStatus.s.OnDragStop(EasyPvPStatus) EasyPvPStatus.s.OnDragStart(EasyPvPStatus)'); assert L.eval('NS.db.framePos[1]') and not L.eval('EasyPvPStatus.moving')
+def t_requeue():
+    L=boot(); L.execute(AB+' pois[1609]=nil pois[1612]=37 tick(5) fire("PLAYER_ENTERING_WORLD",false,false) tick(1)')
+    has(L,'Stables | ...')   # seen mid-assault: no invented time
+def t_reload():
+    db='EasyPvPDB={match={id=529,t=1000095,points={[1]={state="contested",owner="Alliance",since=1000080}}}}'
+    L=boot(db,'world={inside=true,id=529} pois={[1612]=37}'); L.execute('tick(1)'); has(L,'Stables | 0:40')
+def t_dsi():
+    L=boot(); L.execute('world={inside=true,id=2997} pois={[8768]=31,[8771]=217,[8772]=150,[8773]=145,[8774]=45} fire("PLAYER_ENTERING_WORLD",false,false) tick(1)')
+    assert L.eval('askedMap')==2524; has(L,'Flag | at its stand'); has(L,'Camp'); check_layout(L)
+    L.execute('pois[8774]=nil pois[8768]=34 di(false,true,100,100) tick(1)'); has(L,'Darkspear Islands | 100 | 100'); has(L,'Camp | 1:00'); has(L,'Flag | carried by Horde')
+    L.execute('pois[8771]=218 pois[8772]=154 pois[8773]=147 tick(1)'); has(L,'Shipwreck Cove | 1:00'); check_layout(L)
+    L.execute('tick(9) pois[8768]=35 tick(1)'); hasnt(L,'Camp |')
+    L.execute('di(false,false,150,188) tick(2)'); has(L,'Flag back | in ~0:23'); hasnt(L,'carried by')   # +88: captured
+    L.execute('di(true,false,150,188) tick(1)'); hasnt(L,'Flag back'); has(L,'Flag | carried by Alliance')
+    L.execute('di(false,false,200,188) tick(2)'); has(L,'Flag back | in ~0:11')                         # +50 is a base tick: dropped
+    L.execute('tick(14)'); hasnt(L,'Flag back')
+def t_av():
+    L=boot(); L.execute('world={inside=true,id=30} pois={[1250]=11,[1349]=13,[1099]=3} fire("PLAYER_ENTERING_WORLD",false,false) tick(1)'); has(L,'Nothing is being captured'); has(L,'held | 2 | 1'); check_layout(L)
+    assert len(list(L.eval(BTN).values()))==4
+    L.execute('pois[1250]=nil pois[1354]=12 tick(1)'); has(L,'Dun Baldar North Bunker | Horde in 5:01'); hasnt(L,'Iceblood'); check_layout(L)
+    L.execute('NS.db.onlyActive=false tick(1)'); has(L,'Iceblood Graveyard | Horde'); check_layout(L); L.execute('NS.db.onlyActive=true')
+    L.execute('tick(240) pois[1354]=nil pois[1352]=55 tick(1)'); has(L,'destroyed','said')
+def t_wsg():
+    L=boot(); L.execute('wid[1891]={state=1,text="0/3"} wid[1892]={state=1,text="0/3"} world={inside=true,id=489} fire("PLAYER_ENTERING_WORLD",false,false) tick(1)'); has(L,'Alliance flag | safe'); has(L,'Warsong Gulch | 0 | 0'); check_layout(L)
+    assert len(list(L.eval(BTN).values()))==8
+    L.execute('wid[1892]={state=2,text="0/3"} tick(1)'); has(L,'Alliance flag | carried by Horde'); has(L,'Horde flag | safe')
+    L.execute('wid[1892]={state=1,text="1/3"} tick(2)'); has(L,'Flag back | in ~0:1'); hasnt(L,'carried'); has(L,'Warsong Gulch | 0 | 1')
+    L.execute('wid[1892]={state=1,text=SECRET} tick(20)'); has(L,'Alliance flag | safe')
+    L.execute('world={inside=false} fire("PLAYER_ENTERING_WORLD",false,false) tick(2)'); assert not L.eval('EasyPvPStatus.shown')
+def t_secret():
+    L=boot(); L.execute('secretmode=true honor=SECRET hks=SECRET '+AB); has(L,'Waiting for the battleground map')
+    L.execute('NS.TogglePanel() prog.renownLevel=SECRET reps[889].currentStanding=SECRET tick(6)'); has(L,'Rank not available yet'); hasnt(L,'Honor  ')
+    L.execute('fire("PVP_MATCH_COMPLETE",SECRET) world={inside=false} fire("PLAYER_ENTERING_WORLD",false,false) tick(30) NS.TogglePanel("History") tick(1)'); has(L,'Arathi Basin')
+def t_cmds():
+    L=boot(); L.execute('for _,c in ipairs{"","","test","status","test","config","options","help","history","minimap","minimap"} do SlashCmdList.EASYPVP(c) tick(1) end')
+    L.execute('SlashCmdList.EASYPVP("test") tick(1)'); has(L,'Arathi Basin  (test) | 900 | 760'); has(L,'to win'); has(L,'Lumber Mill | 0:3')
+    b=list(L.eval(BTN).values()); assert all(x.attr.macrotext is None for x in b)                 # nothing is said outside battlegrounds
+    L.globals().B=b[0]; L.execute('B.s.PostClick(B) B.s.OnEnter(B) B.s.OnLeave(B) tick(1)'); has(L,'this says: Incoming at Stables!','said')
+    L.execute('NS.db.repsInBG=true tick(1)'); has(L,'Scout | 300 / 900'); check_layout(L); L.execute('NS.db.calls=false tick(1)'); check_layout(L); L.execute('NS.db.calls=true')
+    L.execute('SlashCmdList.EASYPVP("test") tick(2)'); assert not L.eval('EasyPvPStatus.shown')
+    L.execute('EasyPvPPanel:Hide() EasyPvPMinimapButton.s.OnClick(nil,"RightButton") EasyPvPMinimapButton.s.OnEnter(EasyPvPMinimapButton)'); has(L,'Battleground box'); check_layout(L)
+    before=L.eval('NS.db.predict'); L.execute('for _,f in ipairs(frames) do if f.kind=="CheckButton" then f.s.OnClick(f) end end'); assert L.eval('NS.db.predict')!=before
+def play(winner, gain, id=489, rep=0, hon=0, k=0, secs=1): return f'world={{inside=true,id={id}}} fire("PLAYER_ENTERING_WORLD",false,false) tick({secs}) fire("PVP_MATCH_COMPLETE",{winner}) prog.renownReputationEarned=prog.renownReputationEarned+{gain} reps[889].currentStanding=reps[889].currentStanding+{rep} honor=honor+{hon} hks=hks+{k} world={{inside=false}} fire("PLAYER_ENTERING_WORLD",false,false) tick(22) '
+def t_matches():
+    L=boot(); L.execute('NS.TogglePanel() tick(1)')          # 300/900: 600 to go, half wins at 100/25 = 62.5 a match
+    has(L,'600'); has(L,'~10'); has(L,'if you win half'); has(L,'If you win every one | 6 battlegrounds'); has(L,'If you lose every one | 24 battlegrounds')
+    L.execute(play(1,35))                                    # Horde player, Alliance wins: a bonus-rate loss
+    has(L,'Latest pay | 150 per win, 35 per loss'); has(L,'0 - 1'); has(L,'565')
+    L.execute(play(0,0,id=30)*3); has(L,'0 - 1'); has(L,'150 per win')                          # Alterac Valley stays out of it
+    L.execute(play(0,150)+play(1,35)+play(1,35)+play(1,35)); has(L,'at 20% wins'); has(L,'310')
+    has(L,'~6'); has(L,'every one | 3 battlegrounds'); has(L,'every one | 9 battlegrounds')   # 310/58
+    L.execute(play(0,100)); has(L,'100 per win, 25 per loss')
+    L.execute(play(255,0)); has(L,'2 - 4')                                                      # draw
+    L.execute('prog.currentWeekProgressiveMaxLevel=1 tick(2)'); has(L,"above this week's cap"); check_layout(L)
+    L.execute('prog.renownReputationEarned=0 '+play(0,7)); has(L,'100 per win, 25 per loss')   # capped: not learned
+    L.execute('prog.renownLevel=14 prog.renownLevelThreshold=0 tick(2)'); has(L,'If you win every one | -')
+def t_history():
+    L=boot(); L.execute('NS.TogglePanel("History")'); has(L,'show up here from now on'); check_layout(L)
+    L.execute('NS.TogglePanel("Reputation")'); has(L,'Play 3 more matches here')
+    L.execute(play(0,100,rep=300,hon=900,k=12,secs=600)+play(1,25,rep=100,hon=300,k=3,secs=600)); has(L,'Play 1 more match here')
+    e=L.eval('NS.History()[1]'); assert (e.bg,e.res,e.rank,e.rep,e.honor,e.kills,e.len)==('Warsong Gulch','win',100,300,900,12,600),dict(e)
+    L.execute(play(0,100,rep=200,hon=600,k=6,secs=600)); has(L,'Exalted in about 147 matches, 24.5 hours of play  (200 each)')   # (42000-12600)/200
+    check_layout(L)
+    L.execute('NS.TogglePanel("History")'); has(L,'67%'); has(L,'2 won, 1 lost'); has(L,'225'); has(L,'1,800'); has(L,'600 a match')
+    has(L,'10:00 | +100 | +200 | +600 | 6'); check_layout(L)
+    # honor spent, counter reset, reload in the middle, then finished
+    L.execute('world={inside=true,id=489} fire("PLAYER_ENTERING_WORLD",false,false) hks=0 tick(6) honor=honor+50 hks=2 tick(6) SAVED=EasyPvPDB')
+    n=L.eval('#NS.History()'); assert L.eval('NS.db.current.entry.honor')==50 and L.eval('NS.db.current.entry.kills')==2
+    L.execute('fire("PLAYER_ENTERING_WORLD",false,true) tick(60) honor=honor+70 fire("PVP_MATCH_COMPLETE",0) world={inside=false} fire("PLAYER_ENTERING_WORLD",false,false) tick(6)')
+    e=L.eval('NS.History()[#NS.History()]'); assert L.eval('#NS.History()')==n+1 and e.honor==120 and e.res=='win' and not e.partial and e.len==72,dict(e)
+    # straight into the next one, then left early
+    L.execute('world={inside=true,id=529} fire("PLAYER_ENTERING_WORLD",false,false) tick(30) fire("PVP_MATCH_COMPLETE",0) tick(1) fire("PLAYER_ENTERING_WORLD",false,false) tick(40) world={inside=false} fire("PLAYER_ENTERING_WORLD",false,false) tick(6)')
+    assert L.eval("#NS.History()")==n+3; e=L.eval('NS.History()[#NS.History()]'); assert e.res is None and e.len==40
+    # logged out inside, back in the city
+    L.execute('world={inside=true,id=529} fire("PLAYER_ENTERING_WORLD",false,false) tick(9) world={inside=false} fire("PLAYER_ENTERING_WORLD",true,false) tick(9)'); assert L.eval('#NS.History()')==n+4 and L.eval('NS.db.current') is None
+    L.execute('for i=1,320 do '+play(1,0)+' end'); assert L.eval('#NS.History()')==300
+    L.execute('local s for _,f in ipairs(all) do s=s or f.s.OnMouseWheel and f end for i=1,400 do s.s.OnMouseWheel(s,-1) end'); check_layout(L)
+def t_weekly():
+    L=boot(None,'prog.weekNumber=3'); assert L.eval('asked[96912] and asked[96921]')           # week 4 is out
+    L.execute('NS.TogglePanel("Weekly") tick(1)'); has(L,'Do next: Week 1'); has(L,'Pick it up from Wizzik'); has(L,'Field of Honor | Rank Points'); has(L,'Week 1 | Win 10 duels | +500 | Pick it up'); check_layout(L)
+    has(L,'Week 2 | Complete 3 Warsong Gulch battles | +500 | after week 1'); has(L,'Week 5 | Kill 25 enemies in Arathi Basin | +750 | in 1d 3h'); has(L,'Week 6 | Complete 3 Darkspear Islands battles | +750 | in 8 days'); has(L,'Week 9 | Alterac Valley, details not out yet | in 29 days')
+    L.execute('qdone={true,true} qlog[3]={8,25} tick(1)'); has(L,'Do next: Week 3'); has(L,'8 / 25\n'); has(L,'+500 | 8 / 25'); has(L,'Week 4 | Complete 3 Arathi Basin battles | +750 | after week 3'); hasnt(L,'fit under'); check_layout(L)
+    L.execute('NS.TogglePanel("Rank")'); has(L,'Field of Honor weeklies | 2 to do, worth 1,250 Rank Points'); check_layout(L)
+    L.execute('NS.TogglePanel("Weekly") qlog[3]={25,25} prog.renownLevel=2 prog.renownReputationEarned=750 tick(1)'); has(L,'Hand it in to Wizzik'); has(L,'| Hand it in'); has(L,'Only 300 Rank Points fit'); check_layout(L)   # 1650+750 of 2700
+    L.execute('qlog={} qdone[3]=true qdone[4]=true tick(1)'); has(L,'you are up to date'); has(L,'Honor does not: it is for buying gear.'); check_layout(L); L.execute('NS.TogglePanel("Rank")'); has(L,'all done for now')
+    L.execute('prog.weekNumber=8 for i=5,8 do qdone[i]=true end quests[9]={0,5,"Alterac Valley battles completed",1250} NS.TogglePanel("Weekly") tick(1)'); has(L,'Week 9 | Alterac Valley battles completed | +1,250 | Pick it up'); has(L,'These quests pay Rank Points, which raise your rank. The 300 Honor from this one does not.'); check_layout(L)
+    L.execute('for i=9,10 do qdone[i]=true end tick(1)'); has(L,'You finished all ten')
+    L.execute('qdone={} level=42 tick(1)'); has(L,'need level 60'); L.execute('prog.weekNumber=SECRET tick(1)'); has(L,'Week 1'); L.execute('C_QuestLog.IsQuestFlaggedCompleted=function() return SECRET end C_QuestLog.GetQuestObjectives=function() return SECRET end tick(1)'); has(L,'Win 10 duels')
+    L=boot(); L.execute('qdone={true,true,true,true} qlog[5]={8,25} '+AB); has(L,'Weekly quest | 8 / 25'); check_layout(L); L.execute('qlog[5]={25,25} tick(1)'); has(L,'done, hand it in')
+    L.execute('world={inside=true,id=489} fire("PLAYER_ENTERING_WORLD",false,false) tick(1)'); hasnt(L,'Weekly quest')
+def t_rewards():
+    I=load_items(); D=open(f'{A}/RewardData.lua',encoding='utf8').read()
+    for i in re.findall(r'\b\d{5,6}\b',D.split('REP_REWARDS')[0].replace('71542','')): assert i in I,i
+    # reputation gold prices, levels and standings against the game's table
+    n=0
+    for row in re.findall(r'^            \{ ([\d, ]+) \},$',D.split('REP_REWARDS')[1],re.M):
+        v=[int(x) for x in row.split(',')]; assert 4<=v[0]<=7 and len(v)%3==1
+        for k in range(1,len(v),3):
+            x=I[str(v[k])]; assert (int(x['RequiredLevel']),int(x['BuyPrice']))==(v[k+1],v[k+2]),x['Display_lang']; assert x['MinReputation'] in('0',str(v[0])); n+=1
+    print('   checked',n,'reputation items against game tables')
+    # every Honor price used is one the game's price table has
+    E=[r for r in csv.DictReader(open(f'{DB}/ItemExtendedCost.csv',encoding='utf8')) if r['CurrencyID_0']=='1792']
+    game={(int(r['CurrencyCount_0']),r['ItemID_0'],int(r['ItemCount_0'])) for r in E}
+    L=boot(); mark={'Warsong Gulch':'20558','Arathi Basin':'20559','Alterac Valley':'20560','Darkspear Islands':'274895'}; used=set()
+    def views(L):
+        for v in ('By rank','Blue armor','Epic armor','Epic weapons','Warsong Gulch','Arathi Basin','Darkspear Islands','Alterac Valley'):
+            L.execute(f'for _,o in ipairs(all) do if o.tmpl=="UIPanelButtonTemplate" and o.lab and o.lab.text=="{v}" then o.s.OnClick(o) end end'); yield v
+    L.execute('NS.TogglePanel("Rewards")')
+    wheel='for _,o in ipairs(all) do if o==NS.Pages.Rewards then o.s.OnMouseWheel(o,%d) end end'
+    for s in ('Alliance','Horde'):
+        for c in ('WARRIOR','PALADIN','HUNTER','ROGUE','PRIEST','SHAMAN','MAGE','WARLOCK','DRUID'):
+            for lv in (60,39,12):
+                if lv<60 and c not in('WARRIOR','HUNTER','MAGE'): continue
+                L.execute(f'side="{s}" class="{c}" level={lv}')
+                for v in views(L):
+                    for turn in range(3):
+                        check_layout(L); L.execute('NS.Draw.Rewards()'); t=text(L); assert 'Loading' not in t and ('Rank ' in t or 'evel ' in t or 'Friendly' in t),t
+                        if v in('Blue armor','Epic armor'): L.execute('for _,o in ipairs(all) do if o.lab and o.lab.text=="Next set" and o.shown then o.s.OnClick(o) end end')
+                        else: L.execute(wheel%-4)
+    for k in ('Known',): pass
+    L.execute('side="Horde" class="WARRIOR" level=60 honor=8450 bag={[20558]=12,[20559]=8,[272478]=1} NS.TogglePanel("Rank") NS.TogglePanel("Rewards")')
+    V=views(L); next(V); has(L,'Greater Insignia of the Horde'); has(L,'5,250'); has(L,'1g 50s'); has(L,'Brave Stonehide, Hall of Legends, Orgrimmar'); check_layout(L)
+    next(V); has(L,'Premier Mortarplate Headguard'); has(L,'You have it'); has(L,'Still to buy: 51,700 Honor'); has(L,'Marks: 12/25 Warsong Gulch, 8/35 Arathi Basin, 0/10 Darkspear Islands, 0/15 Alterac Valley'); has(L,'Lady Palanseer'); check_layout(L)
+    L.execute('NS.db.history["Me-Realm"]={{t=server or time(),bg="Arathi Basin",res="win",rep=1,honor=865,len=900}} NS.Draw.Rewards()'); has(L,'about 50 battlegrounds at your 865 a match'); check_layout(L)
+    L.execute('bag[272507]=1 NS.Draw.Rewards()'); has(L,'You have the epic'); has(L,'Still to buy: 42,700 Honor'); L.execute('bag[272507]=nil')
+    next(V); has(L,'Premier Warlord\'s Mortarplate Armor'); has(L,'Rank 13, level 60'); has(L,'2,650'); has(L,'so get the blue piece first')
+    next(V); has(L,'22,500'); hasnt(L,'Tome'); has(L,'Rank 14, level 60')
+    next(V); has(L,"Scout's Medallion"); has(L,'Honored, level 58'); has(L,'other levels too'); hasnt(L,'Loading')
+    L.execute('level=30 NS.Draw.Rewards()'); has(L,'Honored, level 28'); L.execute('level=60')
+    # an item the game has not loaded yet, and secret values
+    L.execute('items[21567].loaded=false NS.Draw.Rewards()'); has(L,'Loading...'); assert L.eval('asked[21567]'); L.execute('items[21567].loaded=nil NS.Draw.Rewards()'); hasnt(L,'Loading...')
+    # opening a vendor corrects prices, for this character
+    L.execute('vendor={{id=272480,cost={{8000,"|Hcurrency:1792|h"},{12,"|Hitem:20560::|h"}}},{id=272478,cost={{7500,"|Hcurrency:1792|h"},{10,"|Hitem:20558::|h"}}},{id=19534,money=67500},{id=5,money=1},{id=272481,cost={{5,"|Hitem:999|h"}}}} fire("MERCHANT_SHOW")')
+    assert L.eval('(function() local n=0 for _ in pairs(NS.db.prices["Me-Realm"]) do n=n+1 end return n end)()')==2
+    L.execute('NS.Draw.Rewards()'); has(L,'6g 75s'); V=views(L); next(V); next(V); has(L,'8,000'); has(L,'0/12 Alterac Valley')
+    L.execute('vendor={{id=272480,cost={{9000,"|Hcurrency:1792|h"},{15,"|Hitem:20560::|h"}}}} fire("MERCHANT_SHOW") NS.Draw.Rewards()'); has(L,'0/15 Alterac Valley')
+    mapit='for _,o in ipairs(all) do if o.lab and o.lab.text=="Mark on map" then o.s.OnClick(o) end end'
+    L.execute(mapit); has(L,'Lady Palanseer, Hall of Legends, Orgrimmar (40.6, 68.5)','said'); L.execute('waypoints=true '+mapit); assert L.eval('waypoint[1]')==1454
+    L.execute('for _,o in ipairs(all) do if o.item and o.s.OnEnter then o.s.OnEnter(o) o.s.OnLeave(o) o.s.OnMouseUp(o) end end')
+    L.execute('GetMoney=function() return SECRET end C_Item.GetItemCount=function() return SECRET end UnitLevel=function() return SECRET end NS.Draw.Rewards()')
+    L.execute('class="MONK" NS.Draw.Rewards()'); L.execute('side=nil for _=1,2 do NS.Draw.Rewards() end')
+    src=open(f'{A}/Rewards.lua',encoding='utf8').read(); bg=dict(WSG='Warsong Gulch',AB='Arathi Basin',DI='Darkspear Islands',AV='Alterac Valley')
+    for h,m,b,seal,rk,sh in re.findall(r'= \{ (\d+), +(\d+), (\w+), +(\d+), (\d+), +(\d+) \}',src): used|={(int(h),mark[bg[b]],int(m)),(int(sh),'0',0)}
+    for h,m,b in re.findall(r'honor = (\d+), marks = (\d+), bg = (\w+)',src): used.add((int(h),mark[bg[b]],int(m)))
+    for h in re.findall(r'\{ honor = (\d+)(?: \}|, money)',src): used.add((int(h),'0',0))
+    assert used==game,(used-game,game-used); print('   checked',len(used),'Honor prices: the same set as the game\'s price table')
+def t_icons():
+    L=boot(); L.execute(AB+' pois[1609]=nil pois[1612]=37 tick(1)')
+    q='(function() local o={} for _,t in ipairs(all) do local v,p=t.shown,t.parent while p do v=v and p.shown p=p.parent end if v and t.tex=="Interface\\\\Minimap\\\\POIIcons" then o[#o+1]=math.floor(t.tc[1]*256/18+.5)+14*math.floor(t.tc[3]*512/18+.5) end end table.sort(o) return table.concat(o," ") end)()'
+    assert L.eval(q)=='16 25 28 35 37 37',L.eval(q)      # every base's own map icon, and the assaulted one again on its timer
+    L.execute('SlashCmdList.EASYPVP("") for _,p in ipairs{"Weekly","Reputation","History","Settings"} do NS.TogglePanel(p) end side="Alliance" tick(2)'); side=L.eval('atlases'); assert side['UI-Character-Info-Honor-Icon-Alliance'] and side['UI-Character-Info-Honor-Bar-BG-Alliance']
+    L.execute('side=nil NS.TogglePanel("Reputation") tick(2)')
+    # every texture and atlas used exists in this build
+    files={(r['FilePath']+r['FileName']).lower().rsplit('.',1)[0] for r in csv.DictReader(open(f'{DB}/ManifestInterfaceData.csv',encoding='utf8'))}
+    names={r['Name'].lower() for r in csv.DictReader(open(f'{DB}/UiTextureAtlasElement.csv',encoding='utf8'))}
+    for t in L.eval('textures').keys(): assert 'AddOns' in t or t.lower() in files,t
+    for t in L.eval('atlases').keys(): assert t.lower() in names,t
+def t_upgrade():
+    L=boot('EasyPvPDB={repsInBG=false,framePos={"TOPRIGHT","TOPRIGHT",-263,-90},minimap={show=true,angle=200},records={["Me-Realm"]={w=3,l=4}}}'); L.execute('NS.TogglePanel() tick(1)'); has(L,'3 - 4')
+    L.execute('SlashCmdList.EASYPVP("test") tick(1)'); assert L.eval('EasyPvPStatus.pts[1][1]')=='TOPRIGHT'
+def t_win_math():
+    L=boot(); L.execute("AB,DI=NS.BGS[529].race,NS.BGS[2997].race function pf(r,a,h,ba,bh,pend) local w,t,s=NS.PlayForward(r,{Alliance=a,Horde=h},{Alliance=ba,Horde=bh},pend or {},2000) return w,t,s and s.Alliance,s and s.Horde end")
+    pf=lambda x: L.eval(f'pf({x})')
+    w,t,a,h=pf('AB,1000,1000,3,2'); assert (w,round(t),a,h)==('Alliance',600,2000,1666),(w,t,a,h)      # 1000/(10/6)=600s
+    w,t,a,h=pf('AB,1500,1000,1,4'); assert (w,round(t),h,a)==('Horde',300,2000,1750)                      # behind but 4 bases
+    assert pf('AB,1000,1000,2,2')[0]=='tie'; assert pf('AB,0,0,0,0')[0] is None
+    w,t,a,h=pf('AB,0,1900,0,0,{{t=30,owner="Alliance"}}'); assert w=='Alliance' and round(t)==30+2400
+    # brute-force check: simulate in 10 ms steps, random states
+    import random; random.seed(4)
+    R={'AB':[0,10/12,10/9,10/6,10/3,30],'DI':[0,1,1.5,2,25]}
+    for _ in range(60):
+        k=random.choice(['AB','DI']); n=len(R[k])-1; ba=random.randint(0,n-1); bh=random.randint(0,n-1-ba)
+        a,h=random.randint(1500,1990),random.randint(1500,1990); own=random.choice(['Alliance','Horde']); tp=random.uniform(0,60)
+        w,t,_,_=pf(f'{k},{a},{h},{ba},{bh},{{{{t={tp},owner="{own}"}}}}')
+        x,y,c,A,H=float(a),float(h),0.0,ba,bh; done=False
+        while x<2000 and y<2000:
+            if not done and c>=tp: done=True; A+=own=='Alliance'; H+=own=='Horde'
+            x+=R[k][A]*.01; y+=R[k][H]*.01; c+=.01
+        assert abs(c-t)<.1,(k,a,h,ba,bh,own,tp,w,t,c)
+        if x>=2000 and y<1999: assert w=='Alliance'
+        if y>=2000 and x<1999: assert w=='Horde'
+def t_win_box():
+    L=boot(); L.execute('wid[7467]={leftBarValue=1000,rightBarValue=1000,leftBarMax=2000} world={inside=true,id=529} pois={[1610]=38,[1615]=28,[1620]=23,[1626]=20,[1631]=35} fire("PLAYER_ENTERING_WORLD",false,false) tick(1)')
+    has(L,'Alliance wins in 9:5'); has(L,'2000  -  1666'); has(L,'Hold 3 bases to win | take 1 more')   # Horde player
+    L.execute('tick(4)'); has(L,'Alliance wins in 9:5')                                               # counts down between score steps
+    L.execute('pois[1620]=nil pois[1623]=24 tick(1)'); has(L,'Horde wins in')                         # Horde capture in progress is counted
+    L.execute('pois[1623]=nil pois[1621]=25 tick(1)'); has(L,'Hold 3 bases to win | you have enough')
+    L.execute('wid[7467].leftBarValue=1990 tick(1)'); has(L,'Hold 5 bases to win | take 2 more')
+    L.execute('GetBattlefieldArenaFaction=function() return 1 end tick(1)'); has(L,'Hold 1 base to win | you have enough')
+    L.execute('NS.db.predict=false tick(1)'); hasnt(L,'to win')
+    L.execute('NS.db.predict=true wid[7467].leftBarValue=SECRET tick(1)'); hasnt(L,'to win')
+    L.execute('wid[7467].leftBarValue=1500 tick(1)'); has(L,'to win'); L.execute('fire("PVP_MATCH_COMPLETE",1) tick(1)'); hasnt(L,'to win')
+    L=boot(); L.execute('world={inside=true,id=489} fire("PLAYER_ENTERING_WORLD",false,false) tick(1)'); hasnt(L,'to win')
+def t_tables():
+    L=boot(); poi={r['ID']:r for r in csv.DictReader(open(f'{DB}/AreaPOI.csv',encoding='utf8'))}
+    st=list(csv.DictReader(open(f'{DB}/AreaPOIState.csv',encoding='utf8'))); n=0; mine=set()
+    chk=L.eval('function(i) local x=NS.ICONS[i]; if x then return x.state,x.owner or "" end return "none","" end')
+    def ok(icon,desc,who):
+        s,o=chk(int(icon)); want={'Alliance Controlled':('held','Alliance'),'Horde Controlled':('held','Horde'),'Destroyed':('destroyed','')}.get(desc)
+        if desc in('In Conflict','Contested'): assert s=='contested' and o,who
+        elif want: assert (s,o)==want,(who,s,o)
+        else: assert s in('neutral','flag'),(who,desc,s)
+    for bg in (529,30,2997):
+        for i,p in L.eval(f'NS.BGS[{bg}].points').items():
+            for j in range(3,len(p)+1):
+                r=poi[str(p[j])]; mine.add(r['ID']); assert r['Name_lang']==p[1] and r['ContinentID']==str(bg),(p[1],r); ok(r['Icon'],r['Description_lang'],p[1]); n+=1
+    for s in st:
+        if s['AreaPoiID'] in mine and s['Description_lang']: ok(s['IconEnumValue'],s['Description_lang'],s['AreaPoiID']); n+=1
+    miss=[r['Name_lang'] for r in poi.values() if r['ContinentID'] in('529','30','2997') and r['Icon']!='6' and r['ID'] not in mine]; assert not miss,miss
+    print('   checked',n,'objective states against game tables')
+# --part=rewards, --part=rest and --part=shots can run side by side; without it, everything runs
+PART=next((a[7:] for a in sys.argv if a.startswith('--part=')),'all')
+bad=0
+for k,f in list(globals().items()):
+    if k.startswith('t_') and (PART=='all' or PART!='shots' and (k=='t_rewards')==(PART=='rewards')):
+        try: f(); print('PASS',k)
+        except Exception as e: bad+=1; import traceback; print('FAIL',k,str(e)[:900],traceback.extract_tb(e.__traceback__)[1])
+if ('--shots' in sys.argv or PART=='shots') and not bad: exec(open('tests/shots.py',encoding='utf8').read())
+sys.exit(bad>0)

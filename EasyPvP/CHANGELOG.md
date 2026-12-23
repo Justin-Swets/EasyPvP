@@ -1,0 +1,49 @@
+# EasyPvP
+
+## v2.3.0
+
+- New Rewards tab: everything rank, Honor, marks and battleground reputation buy, with prices, requirements and the vendor.
+- Shows what you already have, what you can afford, what a full set still costs, and about how many battlegrounds that takes.
+- Hover for the item's tooltip, Ctrl-click to try it on, and mark the vendor on your map.
+- Opening a PvP vendor updates the prices to what that vendor really asks.
+
+## v2.2.1
+
+- The Weekly tab now says that these quests pay Rank Points, which raise your rank, and that Honor does not. When the game lists Honor as a reward too, it shows how much.
+
+## v2.2.0
+
+- The windows now use the game's own frames, tabs, buttons and fonts.
+- Alliance and Horde emblems and flags, and the battleground map's own icons for every base, tower and graveyard: the icon shows who holds it, and changes while it is being captured.
+
+## v2.1.0
+
+- Field of Honor weeklies: a new tab with all ten quests, what each asks for, your progress, and what to do next.
+- Warns you when a weekly's Rank Points would not fit under this week's cap.
+- In a battleground that counts for your weekly, the box shows your progress.
+
+## v2.0.0
+
+- New look. One window with Rank, Reputation, History and Settings tabs, and a redesigned battleground box.
+- Match history: result, length, Rank Points, reputation, honor and kills for every battleground, with your last seven days on top.
+- How many matches and hours until Exalted with each battleground, from your own recent matches.
+- Team calls: one click tells your team about a base (Inc, Inc 3+, Help, Safe) or the flag. Works in combat.
+- Alterac Valley no longer counts toward "battlegrounds needed", because it pays no Rank Points.
+
+## v1.2.0
+
+- Win predictor for Arathi Basin and Darkspear Islands: who wins, when, the final score, and how many bases you need. Captures in progress are counted in.
+
+## v1.1.0
+
+- New icon, and the minimap button no longer sits on top of EasyGather's.
+- Left-click the minimap button for a panel with your rank and reputations; right-click for settings.
+- Shows how many battlegrounds you need for the next rank, from what your latest matches paid and your win rate.
+- The on-screen box only appears inside battlegrounds.
+
+## v1.0.0
+
+- PvP rank, Rank Points to the next rank, this week's cap and points gained this session.
+- Reputation with all four battleground factions for your side, including Darkspear Islands.
+- Live objectives for Arathi Basin, Alterac Valley and Darkspear Islands with capture timers.
+- Who carries the flag in Warsong Gulch and Darkspear Islands, and about when it is back after a capture or a drop.

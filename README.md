@@ -1,0 +1,76 @@
+<img src="branding/easypvp-logo-wordmark-400.png" alt="EasyPvP" width="200" align="right">
+
+# EasyPvP — PvP helper for World of Warcraft: Forever
+
+Your PvP rank, battleground reputation, weekly quests and rewards in one window, and a small battleground box with
+capture timers, a win predictor and team calls.
+
+## Install
+1. Find your Forever install: `World of Warcraft\_forever_\`.
+2. Copy the `EasyPvP` folder into `<that folder>\Interface\AddOns\` so you have `...\AddOns\EasyPvP\EasyPvP.toc`.
+3. Restart the game and enable it on the AddOns screen. Click the minimap button or type `/epvp`.
+
+## The window
+- **Rank:** Rank Points to the next rank, about how many battlegrounds that takes, this week's cap and your record.
+- **Weekly:** all ten Field of Honor quests, your progress, what each pays and which one to do next.
+- **Reputation:** your standing with each battleground faction, and about how many matches and hours until Exalted.
+- **Rewards:** what rank, Honor, marks and reputation buy, with prices, requirements and the vendor's location. Shows
+  what you own, what you can afford and what a full set still costs.
+- **History:** result, length, Rank Points, reputation, Honor and kills of every match, with your last seven days on top.
+- **Settings:** turn parts on or off, lock the battleground box, or show a test box to place it.
+
+## The battleground box
+Appears only inside battlegrounds.
+- **Points and timers:** who holds each base, tower and graveyard, using the map's own icons, with a countdown while it
+  is being captured (Arathi Basin, Darkspear Islands, Alterac Valley).
+- **Flags:** who carries them, and about when they are back (Warsong Gulch, Darkspear Islands).
+- **Win predictor:** who wins, when, the final score and how many bases you need (Arathi Basin, Darkspear Islands).
+- **Team calls:** one click tells your team Inc, Inc 3+, Help or Safe for a base, or where the flag is.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/epvp` | Open or close the window |
+| `/epvp weekly` / `rewards` / `history` | Open that page |
+| `/epvp config` | Settings |
+| `/epvp test` | A pretend battleground, to place the box |
+| `/epvp minimap` | Show or hide the minimap button |
+| `/epvp status` | Details to include when reporting a problem |
+| `/epvp help` | List all commands |
+
+**Minimap button:** left-click opens the window, right-click opens Settings. Drag to move.
+
+## Good to know
+- The box can't be moved or change its layout during combat; the game doesn't allow it for buttons that speak in chat.
+- Battlegrounds needed, time to Exalted and the win predictor are estimates from your own matches and the current score.
+- Alterac Valley is left out of the rank estimate, because it pays Honor but no Rank Points.
+- Reward prices are from game build 1.60.1.71542. Opening a PvP vendor updates them to what that vendor asks.
+
+## Tests
+The tests run the addon in a simulated game and compare its data with the game's own tables. They need Python with
+`lupa` and `pillow`.
+
+```
+python tests/get_tables.py data/db
+sh tests/run.sh data/db
+```
+
+## Releasing
+Update `EasyPvP/CHANGELOG.md`, then push a version tag. GitHub Actions packages the addon (see `.pkgmeta`) and
+publishes it:
+
+```
+git tag -a v2.3.0 -m "EasyPvP 2.3.0"
+git push origin v2.3.0
+```
+
+The CurseForge upload needs the `CF_API_KEY` repository secret and `## X-Curse-Project-ID` in `EasyPvP/EasyPvP.toc`.
+
+## Credits
+Capture times were checked against those measured by the authors of DBM-PvP. Vendor stock was cross-checked with
+VoidHonor and RankedBoost, and Honor prices with WoWHonor. No code or art from them is included.
+
+## Branding
+`python branding/make_logo.py` redraws the logo (needs Microsoft Edge for rendering). Lettering is Cinzel, under the
+SIL Open Font License (`branding/fonts/OFL.txt`).
