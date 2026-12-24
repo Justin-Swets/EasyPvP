@@ -100,6 +100,7 @@ CheckKey("Show my rank and reputation there too", "repsInBG")
 y = y - 10
 Header("Other")
 CheckKey("Chat message when a point changes hands", "alerts")
+CheckKey("Raid leader: announce objectives as raid warnings", "warn")
 Check("Minimap button", function() return NS.db.minimap.show end, function(v) NS.db.minimap.show = v PlaceButton() end)
 
 local test = L.Button(page, "Test the battleground box", 190, 24)

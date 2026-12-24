@@ -1,5 +1,11 @@
 # EasyPvP
 
+## v2.4.0
+
+- Raid leader: announces every assault, capture, defense and flag change as a raid warning, by itself, wherever the game lets addons send chat. It can be turned off in Settings.
+- Raid leader: Shift-click any team call to send it as a raid warning. Works in combat.
+- A settings button on the battleground box.
+
 ## v2.3.0
 
 - New Rewards tab: everything rank, Honor, marks and battleground reputation buy, with prices, requirements and the vendor.

@@ -27,16 +27,9 @@ local function NewMatch(id)
 end
 
 local function Alert(point, old)
-    if not NS.db.alerts then return end
-    local side = point.owner and NS.SIDE_TEXT[point.owner]
-    if point.state == "contested" and side then
-        NS.Print("%s assaulted by %s - captured in %s", point.name, side, NS.Clock(bg.def.cap[point.kind]))
-    elseif point.state == "held" and side then
-        local verb = old.state == "contested" and old.owner ~= point.owner and "defended" or "captured"
-        NS.Print("%s %s by %s", point.name, verb, side)
-    elseif point.state == "destroyed" then
-        NS.Print("%s destroyed", point.name)
-    end
+    NS.NotePoint(point, old)
+    local text = NS.db.alerts and NS.PointNews(point, old, bg.def.cap[point.kind], true)
+    if text then NS.Print(text) end
 end
 
 -- Apply what the map shows now. pois = { { id =, icon = }, ... }; now = seconds on any steady clock.
@@ -195,6 +188,7 @@ function NS.Scan()
     end
     if bg.def.flags then NS.ReadFlags(Now()) end
     if bg.def.race then NS.ReadScore(bg, Now()) end
+    NS.Announce(bg, Now())
 end
 
 -- entered = just arrived through a loading screen; resumed = that was a login or /reload

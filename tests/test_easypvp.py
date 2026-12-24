@@ -80,6 +80,11 @@ C_Minimap={GetPOITextureCoords=function(i) local x,y=i%14*18,math.floor(i/14)*18
 function PanelTemplates_SelectTab(t) t.sel=true end function PanelTemplates_DeselectTab(t) t.sel=false end
 date=os.date
 honor=1000 hks=5
+function M:GetFrameLevel() return 1 end
+leader=false sent={} locked=true LE_PARTY_CATEGORY_INSTANCE=2 function IsInGroup(c) return c==2 end
+function UnitIsGroupLeader(u,c) assert(u=='player' and c==2) return leader end
+function wipe(t) for k in pairs(t) do t[k]=nil end return t end build='1' function GetBuildInfo() return '1.60.1',build end
+C_ChatInfo={InChatMessagingLockdown=function() return locked end, SendChatMessage=function(t,c) if refuse then fire('ADDON_ACTION_BLOCKED','EasyPvP','SendChatMessage()') return end sent[#sent+1]=c..' '..t end}
 C_AddOns={GetAddOnMetadata=function() return 'v2.3.0' end}
 C_CurrencyInfo={GetCurrencyInfo=function(id) assert(id==1792); return {quantity=honor,maxQuantity=25000,iconFileID=HONORICON} end}
 function GetPVPSessionStats() return hks end
@@ -368,6 +373,43 @@ def t_calls():
     L.execute('tick(1)'); has(L,'Stables | 0:40'); assert not L.eval('EasyPvPStatus.shown'); L.execute('combat=false tick(1)'); assert L.eval('EasyPvPStatus.shown')
     # dragging when combat starts
     L.execute('EasyPvPStatus.s.OnDragStart(EasyPvPStatus) fire("PLAYER_REGEN_DISABLED") combat=true EasyPvPStatus.s.OnDragStop(EasyPvPStatus) EasyPvPStatus.s.OnDragStart(EasyPvPStatus)'); assert L.eval('NS.db.framePos[1]') and not L.eval('EasyPvPStatus.moving')
+def t_warn():
+    n=lambda: L.eval('#sent'); last=lambda: L.eval('sent[#sent]')
+    shift=lambda: [x.attr['shift-macrotext1'] for x in L.eval(BTN).values() if x.attr['shift-macrotext1']]
+    take=' pois[1609]=nil pois[1612]=37 '; back=' pois[1612]=nil pois[1610]=38 '
+    # not the leader, then the leader: only changes, by itself, in combat too
+    L=boot(); L.execute('locked=false '+AB+take+'tick(9)'); assert n()==0 and not shift()
+    L.execute('leader=true tick(9)'); assert n()==0 and '/rw Incoming at Farm!' in shift(); hasnt(L,'Raid warning'); check_layout(L)
+    L.execute('combat=true'+back+'tick(1)'); assert last()=='RAID_WARNING Stables captured by Alliance',last()
+    L.execute('pois[1610]=nil pois[1613]=39 tick(6)'); assert n()==2 and re.fullmatch('RAID_WARNING Stables assaulted by Horde - captured in (1:01|1:00|0:59|0:58)',last()),last()
+    L.execute('pois[1613]=nil pois[1610]=38 pois[1615]=nil pois[1618]=29 tick(6)'); assert n()==3 and last().startswith('RAID_WARNING Stables defended by Alliance. Blacksmith assaulted by Horde - captured in '),last()
+    # two changes close together: the second waits, and nothing is said twice
+    L.execute('pois[1631]=nil pois[1632]=32 tick(0.5) pois[1610]=nil pois[1613]=39 tick(1)'); assert n()==4; L.execute('tick(9)'); assert n()==5 and 'Farm' not in last() and 'Stables' in last(),last()
+    # turned off, on again without a flood, match over
+    L.execute('NS.db.warn=false pois[1613]=nil pois[1610]=38 tick(9) NS.db.warn=true tick(9)'); assert n()==5
+    L.execute('fire("PVP_MATCH_COMPLETE",0) pois[1610]=nil pois[1613]=39 tick(9)'); assert n()==5; hasnt(L,'does not let','said')
+    # chat locked but the game sends it anyway: keeps going
+    L=boot(); L.execute('leader=true '+AB+take+'tick(5)'+back+'tick(5)'); assert n()==2
+    # refused: one try, one message, and no more tries on this version of the game, not even next match
+    L=boot(); L.execute('tries=0 refuse=true leader=true local f=C_ChatInfo.SendChatMessage C_ChatInfo.SendChatMessage=function(...) tries=tries+1 f(...) end '+AB+take+'tick(5)'+back+'tick(5)'); assert n()==0 and L.eval('tries')==1 and get(L,'said').count('does not let addons send raid warnings')==1
+    L.execute('world={inside=false} fire("PLAYER_ENTERING_WORLD",false,false) tick(2) '+AB+take+'tick(5)'); assert L.eval('tries')==1
+    L.execute('locked=false refuse=false'+back+'tick(5)'); assert n()==1                                    # unlocked: speaks again
+    L.execute('locked=true build="99" pois[1610]=nil pois[1613]=39 tick(5)'); assert n()==2                     # a new version of the game: tried again
+    L.execute('locked=SECRET UnitIsGroupLeader=function() return SECRET end pois[1613]=nil pois[1610]=38 tick(5)'); assert n()==2
+    L.execute('UnitIsGroupLeader=function() return true end C_ChatInfo=nil pois[1610]=nil pois[1613]=39 tick(5)')
+    # flags, and a crowd of points at once
+    L=boot(); L.execute('leader=true wid[1891]={state=1,text="0/3"} wid[1892]={state=1,text="0/3"} world={inside=true,id=489} fire("PLAYER_ENTERING_WORLD",false,false) tick(5)'); assert n()==0
+    L.execute('wid[1892].state=2 tick(5)'); assert last()=='RAID_WARNING Horde has the Alliance flag'; L.execute('wid[1892].state=1 tick(5)'); assert last()=='RAID_WARNING Horde no longer has the Alliance flag' and n()==2
+    L=boot(); L.execute('leader=true di(false,false,0,0) world={inside=true,id=2997} pois={[8768]=33} fire("PLAYER_ENTERING_WORLD",false,false) tick(5) di(true,false,0,0) tick(5)'); assert last()=='RAID_WARNING Alliance has the flag',last()
+    L=boot(); L.execute('leader=true world={inside=true,id=30} for _,p in ipairs(NS.BGS[30].points) do pois[p[3]]=p[2]=="tower" and 11 or p[2]=="mine" and 3 or 15 end fire("PLAYER_ENTERING_WORLD",false,false) tick(4) for _,p in ipairs(NS.BGS[30].points) do pois[p[3]]=p[2]=="tower" and 12 or p[2]=="mine" and 3 or 14 end tick(9)'); assert n()==1 and 150<len(last())<=255+13,last()
+    # nothing goes out in test mode
+    L=boot(); L.execute('leader=true SlashCmdList.EASYPVP("test") tick(9)'); assert n()==0
+def t_gear():
+    L=boot(); L.execute(AB+' combat=true EasyPvPStatusSettings.s.OnEnter(EasyPvPStatusSettings) EasyPvPStatusSettings.s.OnClick(EasyPvPStatusSettings) tick(1)'); assert L.eval('EasyPvPPanel.shown'); has(L,'announce objectives as raid warnings'); check_layout(L)
+    L.execute('EasyPvPStatusSettings.s.OnClick(EasyPvPStatusSettings)'); assert not L.eval('EasyPvPPanel.shown')
+    C={}; g=solve(L.globals().EasyPvPStatusSettings,C); s=solve(L.globals().EasyPvPStatus,C); assert s[0]<g[0] and g[2]<s[2] and s[1]<g[1] and g[3]<s[1]+36
+    for o,r in texts(L)[0]:
+        if o.parent.n==L.globals().EasyPvPStatus.n: assert r[2]<=g[0] or r[1]>=g[3],o.text
 def t_requeue():
     L=boot(); L.execute(AB+' pois[1609]=nil pois[1612]=37 tick(5) fire("PLAYER_ENTERING_WORLD",false,false) tick(1)')
     has(L,'Stables | ...')   # seen mid-assault: no invented time

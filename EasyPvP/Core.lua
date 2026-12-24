@@ -9,6 +9,8 @@ NS.DEFAULTS = {
     predict     = true,    -- the win predictor
     onlyActive  = true,    -- Alterac Valley: list only points being fought over
     alerts      = true,    -- chat message when a point is assaulted, captured or defended
+    warn        = true,    -- raid warnings about the objectives while you lead the raid
+    chatRefused = nil,     -- the version of the game that refused one
     locked      = false,
     framePos    = nil,
     panelPos    = nil,
@@ -62,6 +64,7 @@ local function Plain(v, kind)
 end
 function NS.Num(v) return Plain(v, "number") end
 function NS.Str(v) return Plain(v, "string") end
+function NS.Bool(v) return Plain(v, "boolean") end
 function NS.Tbl(v) return Plain(v, "table") end
 
 function NS.Comma(n)

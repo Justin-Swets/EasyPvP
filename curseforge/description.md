@@ -29,6 +29,7 @@ Everything about your PvP in one window: rank, weekly quests, battleground reput
 - **Flags:** who is carrying them, and about when they are back, in Warsong Gulch and Darkspear Islands.
 - **Win predictor** for Arathi Basin and Darkspear Islands: who wins, when, the final score and how many bases you need. Captures in progress are counted in.
 - **Team calls:** one click tells your team about a base (Inc, Inc 3+, Help, Safe) or the flag. Works in combat.
+- **Raid leader warnings:** assaults, captures, defenses and flag changes are announced as raid warnings by themselves. Turn it off in Settings if you prefer. Shift-click a team call to send it as a raid warning, even in combat.
 
 ## Commands
 
@@ -47,6 +48,7 @@ Everything about your PvP in one window: rank, weekly quests, battleground reput
 
 ## Good to know
 
+- The game can refuse chat from addons during a match. If it does, the automatic raid warnings are not sent and EasyPvP tells you so. Shift-clicking a team call still works.
 - The number of battlegrounds needed, the time to Exalted and the win predictor are estimates.
 - Alterac Valley pays Honor but no Rank Points, so it is left out of the rank estimate.
 - The box can't be moved during combat. The game doesn't allow it for buttons that speak in chat.

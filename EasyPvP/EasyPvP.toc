@@ -15,6 +15,7 @@ Rank.lua
 History.lua
 Weekly.lua
 Battleground.lua
+Warn.lua
 Win.lua
 RewardData.lua
 Panel.lua

@@ -22,15 +22,31 @@ NS.On("PLAYER_REGEN_DISABLED", function() strip:StopDrag() end)   -- the last mo
 strip.name = L.Text(strip, 14, "gold")
 strip.name:SetPoint("LEFT", strip, "TOPLEFT", PAD + 2, -19)
 strip.note = L.Text(strip, 11, "faint", "RIGHT")
-strip.note:SetPoint("RIGHT", strip, "TOPRIGHT", -130, -19)
+strip.note:SetPoint("RIGHT", strip, "TOPRIGHT", -150, -19)
 -- each side's emblem with its score
 strip.score = {}
 for i, side in ipairs(SIDES) do
-    local x = i == 1 and -104 or -42
+    local x = i == 1 and -124 or -62
     L.SetIcon(L.Icon(strip, 22, "TOPRIGHT", x, -8), side)
     strip.score[side] = L.Text(strip, 14, side)
     strip.score[side]:SetPoint("LEFT", strip, "TOPRIGHT", x + 2, -19)
 end
+
+local gear = CreateFrame("Button", "EasyPvPStatusSettings", strip)
+gear:SetSize(18, 18)
+gear:SetPoint("TOPRIGHT", -8, -10)
+gear:RegisterForClicks("LeftButtonUp")
+gear:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+local wheel = gear:CreateTexture(nil, "ARTWORK")
+wheel:SetAllPoints()
+wheel:SetTexture("Interface\\Buttons\\UI-OptionsButton")
+gear:SetScript("OnClick", function() NS.TogglePanel("Settings") end)
+gear:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine("EasyPvP settings")
+    GameTooltip:Show()
+end)
+gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 local info = L.NewPane("EasyPvPInfo")
 info:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", 0, 1)
@@ -41,29 +57,33 @@ info:Hide()
 ------------------------------------------------------------------------------------------------------------------------
 local buttons, usedButtons = {}, 0
 
+local function NewCallButton()
+    local b = L.Button(strip, "", 10, 21, "SecureActionButtonTemplate")
+    b:RegisterForClicks("LeftButtonUp")
+    b:SetAttribute("useOnKeyDown", false)
+    b:SetAttribute("type", "macro")
+    b:SetScript("PostClick", function(self)
+        if NS.testing then NS.Print("in a real battleground this says: %s", self.says) end
+    end)
+    b:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Say to your team:")
+        GameTooltip:AddLine(self.says, 1, 1, 1)
+        if self.shift then GameTooltip:AddLine("Shift-click: as a raid warning") end
+        GameTooltip:Show()
+    end)
+    b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    return b
+end
+
 local function CallButton(label, text, x, y, w)
     usedButtons = usedButtons + 1
-    local b = buttons[usedButtons]
-    if not b then
-        b = L.Button(strip, "", 10, 21, "SecureActionButtonTemplate")
-        b:RegisterForClicks("LeftButtonUp")
-        b:SetAttribute("useOnKeyDown", false)
-        b:SetAttribute("type", "macro")
-        b:SetScript("PostClick", function(self)
-            if NS.testing then NS.Print("in a real battleground this says: %s", self.says) end
-        end)
-        b:HookScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:AddLine("Say to your team:")
-            GameTooltip:AddLine(self.says, 1, 1, 1)
-            GameTooltip:Show()
-        end)
-        b:HookScript("OnLeave", function() GameTooltip:Hide() end)
-        buttons[usedButtons] = b
-    end
-    b.says = text
+    local b = buttons[usedButtons] or NewCallButton()
+    buttons[usedButtons] = b
+    b.says, b.shift = text, NS.IsLeader()
     b:SetText(label)
     b:SetAttribute("macrotext", not NS.testing and "/i " .. text or nil)
+    b:SetAttribute("shift-macrotext1", not NS.testing and b.shift and "/rw " .. text or nil)
     b:SetSize(w, 21)
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", x, y)
@@ -90,7 +110,7 @@ local function HasRows(m) return #m.points <= 10 end
 
 -- Everything that decides the layout; it is only rebuilt when this changes
 local function LayoutKey(m)
-    local key = { m.id, tostring(NS.db.calls), tostring(NS.testing) }
+    local key = { m.id, tostring(NS.db.calls), tostring(NS.testing), tostring(NS.IsLeader()) }
     for _, p in ipairs(m.points) do key[#key + 1] = p.name end
     return table.concat(key, "/")
 end

@@ -26,6 +26,9 @@ Appears only inside battlegrounds.
 - **Flags:** who carries them, and about when they are back (Warsong Gulch, Darkspear Islands).
 - **Win predictor:** who wins, when, the final score and how many bases you need (Arathi Basin, Darkspear Islands).
 - **Team calls:** one click tells your team Inc, Inc 3+, Help or Safe for a base, or where the flag is.
+- **Raid leader:** assaults, captures, defenses and flag changes are announced as raid warnings by themselves (can be
+  turned off in Settings). Shift-click a team call to send it as a raid warning.
+- The gear in the corner opens Settings.
 
 ## Commands
 
@@ -42,6 +45,8 @@ Appears only inside battlegrounds.
 **Minimap button:** left-click opens the window, right-click opens Settings. Drag to move.
 
 ## Good to know
+- The game can refuse chat from addons during a match. If it does, the automatic raid warnings are not sent and
+  EasyPvP tells you so; Shift-clicking a team call still works.
 - The box can't be moved or change its layout during combat; the game doesn't allow it for buttons that speak in chat.
 - Battlegrounds needed, time to Exalted and the win predictor are estimates from your own matches and the current score.
 - Alterac Valley is left out of the rank estimate, because it pays Honor but no Rank Points.
