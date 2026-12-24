@@ -11,11 +11,13 @@ capture timers, a win predictor and team calls.
 3. Restart the game and enable it on the AddOns screen. Click the minimap button or type `/epvp`.
 
 ## The window
-- **Rank:** Rank Points to the next rank, about how many battlegrounds that takes, this week's cap and your record.
+- **Overview:** Rank Points to the next rank, about how many battlegrounds that takes, this week's cap and your record.
 - **Weekly:** all ten Field of Honor quests, your progress, what each pays and which one to do next.
-- **Reputation:** your standing with each battleground faction, and about how many matches and hours until Exalted.
+- **Road to 14:** what every rank unlocks and still takes, in points, wins, bonus wins and battlegrounds; when the next
+  ranks open; your goal this week; and the bonus battleground of this week and the next four.
 - **Rewards:** what rank, Honor, marks and reputation buy, with prices, requirements and the vendor's location. Shows
   what you own, what you can afford and what a full set still costs.
+- **Reputation:** your standing with each battleground faction, and about how many matches and hours until Exalted.
 - **History:** result, length, Rank Points, reputation, Honor and kills of every match, with your last seven days on top.
 - **Settings:** turn parts on or off, lock the battleground box, or show a test box to place it.
 
@@ -35,7 +37,7 @@ Appears only inside battlegrounds.
 | Command | What it does |
 |---|---|
 | `/epvp` | Open or close the window |
-| `/epvp weekly` / `rewards` / `history` | Open that page |
+| `/epvp road` / `weekly` / `rewards` / `history` | Open that page |
 | `/epvp config` | Settings |
 | `/epvp test` | A pretend battleground, to place the box |
 | `/epvp minimap` | Show or hide the minimap button |
@@ -49,6 +51,7 @@ Appears only inside battlegrounds.
   EasyPvP tells you so; Shift-clicking a team call still works.
 - The box can't be moved or change its layout during combat; the game doesn't allow it for buttons that speak in chat.
 - Battlegrounds needed, time to Exalted and the win predictor are estimates from your own matches and the current score.
+- The game only tells this week's highest rank, so dates with a "~" are expectations.
 - Alterac Valley is left out of the rank estimate, because it pays Honor but no Rank Points.
 - Reward prices are from game build 1.60.1.71542. Opening a PvP vendor updates them to what that vendor asks.
 
@@ -74,7 +77,8 @@ The CurseForge upload needs the `CF_API_KEY` repository secret and `## X-Curse-P
 
 ## Credits
 Capture times were checked against those measured by the authors of DBM-PvP. Vendor stock was cross-checked with
-VoidHonor and RankedBoost, and Honor prices with WoWHonor. No code or art from them is included.
+VoidHonor and RankedBoost, and Honor prices with WoWHonor. The weekly rank caps
+of the season are from Razmosis' Rank 14 guide. No code or art from them is included.
 
 ## Branding
 `python branding/make_logo.py` redraws the logo (needs Microsoft Edge for rendering). Lettering is Cinzel, under the

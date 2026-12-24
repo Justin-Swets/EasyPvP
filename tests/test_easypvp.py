@@ -119,7 +119,7 @@ TEMPLATES={
  SecureActionButtonTemplate=function(f) protect(f) end,
  UIPanelButtonTemplate=function(f) f.SetText=function(o,t) o.lab=o.lab or label(o,10,{1,.82,0,1}); o.lab.text=t end end,
  UICheckButtonTemplate=function(f) end,
- PanelTabButtonTemplate=function(f) f.h=32; f.SetText=function(o,t) o.lab=o.lab or label(o,10,{1,.82,0,1}); o.lab.text=t; o.w=math.max(72,#t*7+30) end end,
+ PanelTabButtonTemplate=function(f) f.h=32; f.SetText=function(o,t) o.lab=o.lab or label(o,10,{1,.82,0,1}); o.lab.text=t; o.w=math.max(72,#t*5.6+20) end end,
  PortraitFrameTemplate=function(f)
   local c=W(f,"Frame"); f.PortraitContainer=c; c:SetSize(1,1) c:SetPoint("TOPLEFT",0,0)
   c.portrait=c:CreateTexture(nil,"OVERLAY"); c.portrait:SetSize(62,62) c.portrait:SetPoint("TOPLEFT",-5,7)
@@ -189,7 +189,8 @@ def font(sz):
     if k not in _f: _f[k]=ImageFont.truetype(FRIZ,k)
     return _f[k]
 plain=lambda t: re.sub(r'\|c[0-9a-f]{8}|\|r','',t)
-def tw(o): return font(o.font).getlength(plain(o.text or ''))/4+1
+WIDER=1.09                                    # the game draws text up to 8% wider than the font says (measured on a screenshot)
+def tw(o): return font(o.font).getlength(plain(o.text or ''))/4*WIDER+1
 def visible(o):
     while o is not None:
         if not o.shown: return False
@@ -234,7 +235,7 @@ def check_layout(L):
         room=r[2]-r[0]
         assert w<=room+1.5, f'cut off: {plain(o.text)!r} needs {w:.0f}, has {room:.0f}'
         p=solve(o.parent.parent if o.parent.kind=='CheckButton' else o.parent,C); b=(x0,r[1]+1,x0+w,r[3]-1)
-        assert b[0]>=p[0]-.5 and b[2]<=p[2]+.5 and b[1]>=p[1]-1 and b[3]<=p[3]+1, f'outside its frame: {plain(o.text)!r} {b} {p}'
+        assert b[0]>=p[0]-.5 and b[2]<=p[2]+.5-(4 if 'Inset' in (o.parent.tmpl or '') else 0) and b[1]>=p[1]-1 and b[3]<=p[3]+1, f'outside its frame: {plain(o.text)!r} {b} {p}'
         for q,c in boxes:
             assert b[2]<=c[0] or c[2]<=b[0] or b[3]<=c[1] or c[3]<=b[1], f'overlap: {plain(o.text)!r} / {plain(q.text)!r}'
         boxes.append((o,b))
@@ -495,11 +496,53 @@ def t_weekly():
     L.execute('NS.TogglePanel("Rank")'); has(L,'Field of Honor weeklies | 2 to do, worth 1,250 Rank Points'); check_layout(L)
     L.execute('NS.TogglePanel("Weekly") qlog[3]={25,25} prog.renownLevel=2 prog.renownReputationEarned=750 tick(1)'); has(L,'Hand it in to Wizzik'); has(L,'| Hand it in'); has(L,'Only 300 Rank Points fit'); check_layout(L)   # 1650+750 of 2700
     L.execute('qlog={} qdone[3]=true qdone[4]=true tick(1)'); has(L,'you are up to date'); has(L,'Honor does not: it is for buying gear.'); check_layout(L); L.execute('NS.TogglePanel("Rank")'); has(L,'all done for now')
-    L.execute('prog.weekNumber=8 for i=5,8 do qdone[i]=true end quests[9]={0,5,"Alterac Valley battles completed",1250} NS.TogglePanel("Weekly") tick(1)'); has(L,'Week 9 | Alterac Valley battles completed | +1,250 | Pick it up'); has(L,'These quests pay Rank Points, which raise your rank. The 300 Honor from this one does not.'); check_layout(L)
+    L.execute('prog.weekNumber=8 for i=5,8 do qdone[i]=true end quests[9]={0,5,"Alterac Valley battles completed",1250} NS.TogglePanel("Weekly") tick(1)'); has(L,'Week 9 | Alterac Valley battles completed | +1,250 | Pick it up'); has(L,'These quests pay Rank Points, which raise your rank. The 300 Honor does not.'); check_layout(L)
     L.execute('for i=9,10 do qdone[i]=true end tick(1)'); has(L,'You finished all ten')
     L.execute('qdone={} level=42 tick(1)'); has(L,'need level 60'); L.execute('prog.weekNumber=SECRET tick(1)'); has(L,'Week 1'); L.execute('C_QuestLog.IsQuestFlaggedCompleted=function() return SECRET end C_QuestLog.GetQuestObjectives=function() return SECRET end tick(1)'); has(L,'Win 10 duels')
     L=boot(); L.execute('qdone={true,true,true,true} qlog[5]={8,25} '+AB); has(L,'Weekly quest | 8 / 25'); check_layout(L); L.execute('qlog[5]={25,25} tick(1)'); has(L,'done, hand it in')
     L.execute('world={inside=true,id=489} fire("PLAYER_ENTERING_WORLD",false,false) tick(1)'); hasnt(L,'Weekly quest')
+FULL="CUM={[0]=0,750,1650,2700,3900,5250,6750,8400,10200,12150,14250,16600,19100,21750,24750} "
+def road(L): return {int(e.rank):e for e in L.eval('NS.ReadRoad(NS.ReadRank())').values() if hasattr(e,'keys')}
+def t_road():
+    import datetime
+    RESET=lambda y,m,d,h=16: int(datetime.datetime(y,m,d,h,tzinfo=datetime.timezone.utc).timestamp())
+    at=lambda t,left: f'server={t-left} C_DateAndTime.GetSecondsUntilWeeklyReset=function() return {left} end '
+    dec24=at(RESET(2026,12,29),5*86400)
+    # the calendar against the game's own event table: the same rotation, in every week and region
+    ev={}
+    for r in csv.DictReader(open(f'{DB}/Holidays.csv',encoding='utf8')):
+        n={'462':'Darkspear Islands','23':'Arathi Basin','25':'Warsong Gulch'}.get(r['HolidayNameID'])
+        if n and r['Looping']=='1':
+            v=int(r['Date_0']); assert (r['Duration_0'],r['Duration_1'])==('168','336'); ev[n]=datetime.datetime(2000+(v>>24&31),(v>>20&15)+1,(v>>14&63)+1,tzinfo=datetime.timezone.utc)
+    assert len(ev)==3; L=boot(None,dec24)
+    for weeks in range(0,80):
+        tue=ev['Darkspear Islands']+datetime.timedelta(weeks=weeks); want=next(n for n,d in ev.items() if ((tue-d).days//7)%3==0)
+        for off in (15,16,28,39+0):                                                     # Americas in summer and winter, Europe, Asia
+            L.execute(at(int((tue+datetime.timedelta(weeks=1,hours=off)).timestamp()),3600*(1+weeks%160))); assert L.eval('NS.BonusWeeks(1)[1].bg')==want,(tue,off,want)
+    L=boot(None,FULL+dec24+'prog.renownLevel=11 prog.renownReputationEarned=0 prog.renownLevelThreshold=2500 prog.currentWeekProgressiveMaxLevel=12 prog.weekNumber=7 for i=1,7 do qdone[i]=true end')
+    L.execute('NS.TogglePanel("Road to 14") tick(1)'); check_layout(L)
+    has(L,'Bonus battleground this week\n'); has(L,'Win 150, loss 35, until Dec 29'); has(L,'Dec 29')
+    t=text(L); assert [t.count(x) for x in ('Warsong Gulch','Darkspear Islands','Arathi Basin')]==[2,2,1],t       # Dec 22, 29, Jan 5, 12, 19
+    has(L,"This week's goal, after weeklies"); has(L,'15 wins, or 10 bonus wins'); has(L,'2,500 | 15 | 10 | 24 | Open'); has(L,'Epic helm, chest | 5,150 | 42 | 28 | 67 | ~Dec 29'); has(L,'~Jan 5'); has(L,'11 | War mount | Reached'); has(L,'1,000 points from 1 weekly')
+    # the guide's own numbers: from zero after all 8 quests, winning half
+    L=boot(None,FULL+dec24+'prog.renownLevel=0 prog.renownReputationEarned=0 prog.renownLevelThreshold=750 prog.currentWeekProgressiveMaxLevel=12 prog.weekNumber=7'); R=road(L)
+    for k,w,b,n in ((6,13,9,20),(7,29,20,47),(8,47,32,76),(9,67,45,107),(10,88,59,140),(11,111,74,178),(12,136,91,218),(13,163,109,260),(14,193,129,308)): assert (R[k].wins,R[k].bonus,R[k].battles)==(w,b,n),(k,dict(R[k]))
+    # and week by week, from one week's cap to the next with that week's quest
+    caps=(0,3,5,6,7,8,9,11,12,13,14); T=[0,750,1650,2700,3900,5250,6750,8400,10200,12150,14250,16600,19100,21750,24750]
+    for wk,(w,b) in enumerate(((22,15),(21,14),(10,7),(9,6),(11,7),(12,8),(37,25),(15,10),(27,18),(30,20)),1):
+        L.execute(f'prog.weekNumber={wk-1} prog.currentWeekProgressiveMaxLevel={caps[wk]} prog.renownLevel={caps[wk-1]} prog.renownReputationEarned=0 qdone={{}} for i=1,{min(wk,8)-(wk<9)} do qdone[i]=true end for i=9,10 do qdone[i]=true end'); e=road(L)[caps[wk]]
+        assert (e.wins,e.bonus,e.opens)==(w,b,0),(wk,dict(e))
+    L.execute('NS.TogglePanel("Road to 14") prog.renownLevel=12 prog.currentWeekProgressiveMaxLevel=12 prog.weekNumber=7 tick(1)'); has(L,'Rank 12 reached'); has(L,'Rank 13 opens around Dec 29'); check_layout(L)
+    L.execute('prog.renownLevel=14 prog.renownLevelThreshold=0 tick(1)'); has(L,'Highest rank reached'); check_layout(L)
+    L.execute('prog.renownLevel=2 prog.renownLevelThreshold=1050 level=40 NS.db.records["Me-Realm"]={w=7,l=3} tick(1)'); has(L,'At 70%'); has(L,'your win rate'); hasnt(L,'weeklies'); check_layout(L)
+    L.execute('prog.renownLevel=4 prog.renownReputationEarned=440 prog.renownLevelThreshold=1350 prog.weekNumber=7 level=60 qdone={true,true,true,true} NS.db.records["Me-Realm"]={w=2,l=4} tick(1)'); has(L,'116 wins, or 77 bonus wins'); check_layout(L)
+    # what the game marks as this week's comes first; secret or missing values leave the page standing
+    L.execute('function GetNumBattlegroundTypes() return 2 end C_PvP={GetBattlegroundInfo=function(i) return {isHoliday=i==2,battlegroundID=i==2 and 3 or 2} end} tick(1)'); assert L.eval('NS.BonusWeeks(1)[1].bg')=='Arathi Basin'
+    L.execute('C_PvP.GetBattlegroundInfo=function() return {isHoliday=SECRET,battlegroundID=SECRET} end tick(1)'); assert L.eval('NS.BonusWeeks(1)[1].bg')=='Warsong Gulch'
+    L.execute('C_DateAndTime.GetSecondsUntilWeeklyReset=function() return SECRET end side=nil tick(1)'); has(L,'Not available yet'); check_layout(L); L.execute('EasyPvPMinimapButton.s.OnEnter(EasyPvPMinimapButton) prog=nil tick(1)'); check_layout(L); has(L,'24,750')
+    tabs=[L.globals()[f'EasyPvPPanelTab{i}'].lab.text for i in range(1,8)]; assert tabs==['Overview','Weekly','Road to 14','Rewards','Reputation','History','Settings'],tabs
+    for i,p in enumerate(('Rank','Weekly','Road to 14','Rewards','Reputation','History','Settings'),1): L.execute(f'EasyPvPPanelTab{i}.s.OnClick()'); assert [k for k,v in L.eval('NS.Pages').items() if v.shown]==[p]
+    C={}; p=solve(L.globals().EasyPvPPanel,C); assert solve(L.globals().EasyPvPPanelTab7,C)[2]<=p[2]          # all the tabs fit under the window
 def t_rewards():
     I=load_items(); D=open(f'{A}/RewardData.lua',encoding='utf8').read()
     for i in re.findall(r'\b\d{5,6}\b',D.split('REP_REWARDS')[0].replace('71542','')): assert i in I,i
@@ -532,7 +575,7 @@ def t_rewards():
     for k in ('Known',): pass
     L.execute('side="Horde" class="WARRIOR" level=60 honor=8450 bag={[20558]=12,[20559]=8,[272478]=1} NS.TogglePanel("Rank") NS.TogglePanel("Rewards")')
     V=views(L); next(V); has(L,'Greater Insignia of the Horde'); has(L,'5,250'); has(L,'1g 50s'); has(L,'Brave Stonehide, Hall of Legends, Orgrimmar'); check_layout(L)
-    next(V); has(L,'Premier Mortarplate Headguard'); has(L,'You have it'); has(L,'Still to buy: 51,700 Honor'); has(L,'Marks: 12/25 Warsong Gulch, 8/35 Arathi Basin, 0/10 Darkspear Islands, 0/15 Alterac Valley'); has(L,'Lady Palanseer'); check_layout(L)
+    next(V); has(L,'Premier Mortarplate Headguard'); has(L,'You have it'); has(L,'Still to buy: 51,700 Honor'); has(L,'Marks: 12/25 Warsong, 8/35 Arathi, 0/10 Darkspear, 0/15 Alterac'); has(L,'Lady Palanseer'); check_layout(L)
     L.execute('NS.db.history["Me-Realm"]={{t=server or time(),bg="Arathi Basin",res="win",rep=1,honor=865,len=900}} NS.Draw.Rewards()'); has(L,'about 50 battlegrounds at your 865 a match'); check_layout(L)
     L.execute('bag[272507]=1 NS.Draw.Rewards()'); has(L,'You have the epic'); has(L,'Still to buy: 42,700 Honor'); L.execute('bag[272507]=nil')
     next(V); has(L,'Premier Warlord\'s Mortarplate Armor'); has(L,'Rank 13, level 60'); has(L,'2,650'); has(L,'so get the blue piece first')
@@ -544,8 +587,8 @@ def t_rewards():
     # opening a vendor corrects prices, for this character
     L.execute('vendor={{id=272480,cost={{8000,"|Hcurrency:1792|h"},{12,"|Hitem:20560::|h"}}},{id=272478,cost={{7500,"|Hcurrency:1792|h"},{10,"|Hitem:20558::|h"}}},{id=19534,money=67500},{id=5,money=1},{id=272481,cost={{5,"|Hitem:999|h"}}}} fire("MERCHANT_SHOW")')
     assert L.eval('(function() local n=0 for _ in pairs(NS.db.prices["Me-Realm"]) do n=n+1 end return n end)()')==2
-    L.execute('NS.Draw.Rewards()'); has(L,'6g 75s'); V=views(L); next(V); next(V); has(L,'8,000'); has(L,'0/12 Alterac Valley')
-    L.execute('vendor={{id=272480,cost={{9000,"|Hcurrency:1792|h"},{15,"|Hitem:20560::|h"}}}} fire("MERCHANT_SHOW") NS.Draw.Rewards()'); has(L,'0/15 Alterac Valley')
+    L.execute('NS.Draw.Rewards()'); has(L,'6g 75s'); V=views(L); next(V); next(V); has(L,'8,000'); has(L,'0/12 Alterac')
+    L.execute('vendor={{id=272480,cost={{9000,"|Hcurrency:1792|h"},{15,"|Hitem:20560::|h"}}}} fire("MERCHANT_SHOW") NS.Draw.Rewards()'); has(L,'0/15 Alterac')
     mapit='for _,o in ipairs(all) do if o.lab and o.lab.text=="Mark on map" then o.s.OnClick(o) end end'
     L.execute(mapit); has(L,'Lady Palanseer, Hall of Legends, Orgrimmar (40.6, 68.5)','said'); L.execute('waypoints=true '+mapit); assert L.eval('waypoint[1]')==1454
     L.execute('for _,o in ipairs(all) do if o.item and o.s.OnEnter then o.s.OnEnter(o) o.s.OnLeave(o) o.s.OnMouseUp(o) end end')

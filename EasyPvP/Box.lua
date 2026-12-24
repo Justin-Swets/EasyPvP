@@ -7,8 +7,8 @@
 local _, NS = ...
 local L = NS.Look
 local PAD, ROWH = 10, 23
-local WIDE, NARROW = 384, 290       -- with and without call buttons
-local NAMEW, CALLW = 140, 51        -- room for a base's name, and one of its call buttons
+local WIDE, NARROW = 396, 290       -- with and without call buttons
+local NAMEW, CALLW = 150, 52        -- room for a base's name, and one of its call buttons
 local OTHER = { Alliance = "Horde", Horde = "Alliance" }
 local SIDES = { "Alliance", "Horde" }
 

@@ -21,6 +21,8 @@ local function TotalFor(rank)
     return Num(safe(C_MajorFactions and C_MajorFactions.GetTotalReputationForRenownLevel, NS.RANK_FACTION, rank))
 end
 
+NS.RankTotal = TotalFor
+
 function NS.RankTitle(rank)
     if not rank or rank <= 0 then return Str(PVP_RANK_0_NAME) or "Unranked" end
     -- Rank 1 is number 5 in the game's own list of titles
@@ -52,14 +54,18 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Battlegrounds needed for the next rank
 ------------------------------------------------------------------------------------------------------------------------
+function NS.HasRecord() local rec = NS.Record() return rec.w + rec.l >= MIN_MATCHES end
+function NS.WinRate()
+    local rec = NS.Record()
+    return NS.HasRecord() and rec.w / (rec.w + rec.l) or 0.5
+end
+
 -- { points, wins, losses, matches, rate, known, w, l }: wins = if you win every one, losses = if you lose every one,
 -- matches = at your win rate (known), or winning half until you have played enough for one. nil at the top rank.
 function NS.MatchesNeeded(r)
     if r.max or r.need <= 0 then return nil end
     local pay, rec = NS.db.rates, NS.Record()
-    local e = { points = math.max(0, r.need - r.points), w = rec.w, l = rec.l }
-    e.known = rec.w + rec.l >= MIN_MATCHES
-    e.rate = e.known and rec.w / (rec.w + rec.l) or 0.5
+    local e = { points = math.max(0, r.need - r.points), w = rec.w, l = rec.l, known = NS.HasRecord(), rate = NS.WinRate() }
     e.wins = math.ceil(e.points / pay.win)
     e.losses = math.ceil(e.points / pay.loss)
     e.matches = math.ceil(e.points / (e.rate * pay.win + (1 - e.rate) * pay.loss))

@@ -1,4 +1,5 @@
--- The panel behind the minimap button: Rank, Weekly, Reputation, Rewards (Rewards.lua), History and Settings (Options.lua).
+-- The panel behind the minimap button. Its pages: Rank (the tab says Overview), Weekly, Road to 14 (Road.lua), Rewards
+-- (Rewards.lua), Reputation, History and Settings (Options.lua).
 local _, NS = ...
 local L = NS.Look
 local W, H, PAD = 540, 484, 14
@@ -52,16 +53,18 @@ local function ShowPage(name)
     if draw[name] then draw[name]() end
 end
 
-local TABS = { "Rank", "Weekly", "Reputation", "Rewards", "History", "Settings" }
+-- In the order you need them: where you stand, what to do now, where that leads, what it buys, and then to look back
+local TABS = { "Rank", "Weekly", "Road to 14", "Rewards", "Reputation", "History", "Settings" }
+local LABELS = { Rank = "Overview" }
 for i, name in ipairs(TABS) do
     local page = CreateFrame("Frame", nil, panel)
     page:SetPoint("TOPLEFT", PAD, -TOP)
     page:SetSize(IN, H - TOP - PAD)
     pages[name] = page
     local tab = CreateFrame("Button", "EasyPvPPanelTab" .. i, panel, "PanelTabButtonTemplate")
-    tab:SetText(name)
-    if i == 1 then tab:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 12, 2)
-    else tab:SetPoint("TOPLEFT", tabs[TABS[i - 1]], "TOPRIGHT", 3, 0) end
+    tab:SetText(LABELS[name] or name)
+    if i == 1 then tab:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, 2)
+    else tab:SetPoint("TOPLEFT", tabs[TABS[i - 1]], "TOPRIGHT", 1, 0) end
     tab:SetScript("OnClick", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) ShowPage(name) end)
     tabs[name] = tab
 end
@@ -211,7 +214,7 @@ function draw.Weekly()
     weekly.count:SetText("")
     weekly.warn:SetText("")
     weekly.note:SetText("These quests pay " .. L.Paint("gold", "Rank Points") .. ", which raise your rank. "
-        .. (e and e.honor and ("The %s Honor from this one does not."):format(NS.Comma(e.honor)) or "Honor does not: it is for buying gear."))
+        .. (e and e.honor and ("The %s Honor does not."):format(NS.Comma(e.honor)) or "Honor does not: it is for buying gear."))
     if e then
         weekly.label:SetText(("Do next: Week %d"):format(e.week))
         weekly.title:SetText(e.text or "Read the quest for what it asks")
@@ -224,7 +227,7 @@ function draw.Weekly()
         if level and level < NS.WEEKLY_LEVEL then
             weekly.warn:SetText(("These quests need level %d."):format(NS.WEEKLY_LEVEL))
         elseif room and e.points and room < e.points and (e.state == "ready" or e.state == "log") then
-            weekly.warn:SetText(("Only %s Rank Points fit under this week's cap. Hand it in after the reset to get them all."):format(NS.Comma(room)))
+            weekly.warn:SetText(("Only %s Rank Points fit under this week's cap. Better hand it in after the reset."):format(NS.Comma(room)))
         end
     else
         weekly.label:SetText("Do next")

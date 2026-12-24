@@ -427,7 +427,7 @@ local function DrawTotal(entries, purse)
     foot[1]:SetText(text)
     local parts = {}
     for _, bg in ipairs(BG_ORDER) do
-        if marks[bg] then parts[#parts + 1] = L.Paint(purse.marks[bg] >= marks[bg] and "green" or "text", purse.marks[bg] .. "/" .. marks[bg]) .. " " .. bg end
+        if marks[bg] then parts[#parts + 1] = L.Paint(purse.marks[bg] >= marks[bg] and "green" or "text", purse.marks[bg] .. "/" .. marks[bg]) .. " " .. bg:match("^%S+") end
     end
     if #parts > 0 then foot[2]:SetText("Marks: " .. table.concat(parts, ", ")) end
 end

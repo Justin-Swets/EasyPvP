@@ -2,7 +2,7 @@
 import os, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 BUILD, FONT = '1.60.1.71542', 615960
-TABLES = '''AreaPOI AreaPOIState Item ItemExtendedCost ItemSparse ItemSubClass ManifestInterfaceData UiTextureAtlas
+TABLES = '''AreaPOI AreaPOIState Holidays Item ItemExtendedCost ItemSparse ItemSubClass ManifestInterfaceData UiTextureAtlas
  UiTextureAtlasElement UiTextureAtlasMember'''.split()
 db = sys.argv[1]
 art = os.path.join(os.path.dirname(os.path.abspath(db)), 'art')

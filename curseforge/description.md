@@ -4,7 +4,7 @@ Everything about your PvP in one window: rank, weekly quests, battleground reput
 
 ## Features
 
-**Rank**
+**Overview**
 - Rank Points to the next rank, and about how many battlegrounds that takes at your win rate.
 - How much still fits under this week's cap, and your win/loss record.
 
@@ -12,14 +12,19 @@ Everything about your PvP in one window: rank, weekly quests, battleground reput
 - All ten Field of Honor quests: what each asks for, your progress, the Rank Points it pays and which one to do next.
 - Warns you when a quest's Rank Points won't fit under this week's cap.
 
-**Reputation**
-- Your standing with all four battleground factions, and about how many matches and hours until Exalted, based on your own recent matches.
+**Road to 14**
+- Every rank at a glance: what it unlocks, the points you still need, and how many wins, bonus wins or battlegrounds that takes at your win rate, after the weeklies you have left.
+- Your goal for this week, and when the next ranks are expected to open.
+- The bonus battleground (Call to Arms) of this week and the next four.
 
 **Rewards**
 - Everything rank, Honor, marks and reputation buy: armor sets for your class, epic upgrades, rank 14 weapons and each battleground's reputation gear.
 - Prices and requirements at a glance, in red when you can't afford them yet and green when you qualify.
 - What a full set still costs, how many marks you're missing, and about how many battlegrounds that takes.
 - Hover for the item's tooltip, Ctrl-click to try it on, and mark the vendor on your map.
+
+**Reputation**
+- Your standing with all four battleground factions, and about how many matches and hours until Exalted, based on your own recent matches.
 
 **Match history**
 - Result, length, Rank Points, reputation, Honor and kills for every battleground, with your last seven days on top.
@@ -36,6 +41,7 @@ Everything about your PvP in one window: rank, weekly quests, battleground reput
 | Command | What it does |
 |---|---|
 | `/epvp` | Open or close the window |
+| `/epvp road` | What every rank still takes, and the bonus battlegrounds |
 | `/epvp weekly` | Field of Honor quests |
 | `/epvp rewards` | PvP gear and what it costs |
 | `/epvp history` | Your matches |

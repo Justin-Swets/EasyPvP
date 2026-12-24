@@ -2,6 +2,9 @@
 
 ## v2.4.0
 
+- New Road to 14 tab: for every rank, what it unlocks, the points you still need, how many wins, bonus wins or battlegrounds that takes, and when it opens. Counts the weeklies you have left.
+- The tabs are in a clearer order, and Rank is now called Overview.
+- Your goal for this week, and the bonus battleground of this week and the next four.
 - Raid leader: announces every assault, capture, defense and flag change as a raid warning, by itself, wherever the game lets addons send chat. It can be turned off in Settings.
 - Raid leader: Shift-click any team call to send it as a raid warning. Works in combat.
 - A settings button on the battleground box.

@@ -19,6 +19,7 @@ Warn.lua
 Win.lua
 RewardData.lua
 Panel.lua
+Road.lua
 Rewards.lua
 Box.lua
 Options.lua
