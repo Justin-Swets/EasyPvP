@@ -1,5 +1,9 @@
 # EasyPvP
 
+## v2.5.0
+
+- Overview: how many of each battleground's Marks of Honor are in your bags, and in your bank. The number turns orange at the limit of 30.
+
 ## v2.4.0
 
 - New Road to 14 tab: for every rank, what it unlocks, the points you still need, how many wins, bonus wins or battlegrounds that takes, and when it opens. Counts the weeklies you have left.

@@ -8,7 +8,7 @@ for i in range(26):
     bg=random.choice(['Arathi Basin','Arathi Basin','Warsong Gulch','Darkspear Islands','Alterac Valley']); w=random.random()<.5
     ms.append((now-int((26-i)*22000+random.random()*9000),bg,'win' if w else 'loss',0 if bg=='Alterac Valley' else 150 if w else 35,random.randint(120,420),random.randint(300,1150),random.randint(2,24),random.randint(560,1500)))
 L.execute('NS.db.history["Me-Realm"]={'+','.join(f'{{t={t},bg="{b}",res="{r}",rank={k},rep={p},honor={h},kills={q},len={l}}}' for t,b,r,k,p,h,q,l in ms)+'} NS.db.records["Me-Realm"]={w=9,l=11} NS.db.rates={win=150,loss=35}')
-L.execute('NS.TogglePanel("Rank") prog.renownReputationEarned=420 tick(2)'); check_layout(L); render(L,['EasyPvPPanel'],'preview/1-rank.png')
+L.execute(MARKITEMS+'bag={[20558]=12,[20559]=30,[274895]=3} banked={[20558]=5} NS.TogglePanel("Rank") prog.renownReputationEarned=420 tick(2)'); check_layout(L); render(L,['EasyPvPPanel'],'preview/1-rank.png')
 for i,p in enumerate(['Reputation','History','Settings'],2): L.execute(f'NS.TogglePanel("{p}") tick(1)'); check_layout(L); render(L,['EasyPvPPanel'],f'preview/{i}-{p.lower()}.png')
 L=boot(None,'prog.weekNumber=7 qdone={true,true,true} qlog[4]={2,3}'); L.execute('NS.TogglePanel("Weekly") tick(1)'); check_layout(L); render(L,['EasyPvPPanel'],'preview/weekly.png')
 L=boot(None,FULL+'server=1798128000 C_DateAndTime.GetSecondsUntilWeeklyReset=function() return 432000 end prog.renownLevel=8 prog.renownReputationEarned=640 prog.renownLevelThreshold=1950 prog.currentWeekProgressiveMaxLevel=12 prog.weekNumber=7 for i=1,6 do qdone[i]=true end'); L.execute('NS.TogglePanel("Road to 14") tick(1)'); check_layout(L); render(L,['EasyPvPPanel'],'preview/road.png')

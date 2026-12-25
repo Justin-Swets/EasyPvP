@@ -11,7 +11,8 @@ capture timers, a win predictor and team calls.
 3. Restart the game and enable it on the AddOns screen. Click the minimap button or type `/epvp`.
 
 ## The window
-- **Overview:** Rank Points to the next rank, about how many battlegrounds that takes, this week's cap and your record.
+- **Overview:** Rank Points to the next rank, about how many battlegrounds that takes, this week's cap, your record and
+  the Marks of Honor in your bags.
 - **Weekly:** all ten Field of Honor quests, your progress, what each pays and which one to do next.
 - **Road to 14:** what every rank unlocks and still takes, in points, wins, bonus wins and battlegrounds; when the next
   ranks open; your goal this week; and the bonus battleground of this week and the next four.

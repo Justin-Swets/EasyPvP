@@ -89,12 +89,12 @@ C_AddOns={GetAddOnMetadata=function() return 'v2.3.0' end}
 C_CurrencyInfo={GetCurrencyInfo=function(id) assert(id==1792); return {quantity=honor,maxQuantity=25000,iconFileID=HONORICON} end}
 function GetPVPSessionStats() return hks end
 level=60 function UnitLevel() return level end
-items, bag, money, vendor = {}, {}, 0, {}
+items, bag, banked, money, vendor = {}, {}, {}, 0, {}
 class="WARRIOR" function UnitClass() return "x",class end
 function GetMoney() return money end
 C_Item={GetItemInfoInstant=function(id) local i=items[id]; if not i then return end return id,"",i.kind,i.slot,i.icon,i.class,i.sub end,
  GetItemInfo=function(id) local i=items[id]; if i and i.loaded~=false then return i.name,"|Hitem:"..id.."|h",i.q,i.ilvl,i.req end end,
- RequestLoadItemDataByID=function(id) assert(items[id]); asked[id]=true end, GetItemCount=function(id,bank) assert(bank); return bag[id] or 0 end,
+ RequestLoadItemDataByID=function(id) assert(items[id]); asked[id]=true end, GetItemCount=function(id,bank) return (bag[id] or 0)+(bank and banked[id] or 0) end,
  GetItemIconByID=function(id) return items[id].icon end, GetItemQualityColor=function(q) local c=({[0]={.6,.6,.6},{1,1,1},{.12,1,0},{0,.44,.87},{.64,.21,.93}})[q] return c[1],c[2],c[3] end}
 C_MerchantFrame={GetItemInfo=function(i) local v=vendor[i]; return {price=v.money or 0,stackCount=v.n or 1} end}
 function GetMerchantNumItems() return #vendor end function GetMerchantItemID(i) return vendor[i].id end
@@ -543,6 +543,19 @@ def t_road():
     tabs=[L.globals()[f'EasyPvPPanelTab{i}'].lab.text for i in range(1,8)]; assert tabs==['Overview','Weekly','Road to 14','Rewards','Reputation','History','Settings'],tabs
     for i,p in enumerate(('Rank','Weekly','Road to 14','Rewards','Reputation','History','Settings'),1): L.execute(f'EasyPvPPanelTab{i}.s.OnClick()'); assert [k for k,v in L.eval('NS.Pages').items() if v.shown]==[p]
     C={}; p=solve(L.globals().EasyPvPPanel,C); assert solve(L.globals().EasyPvPPanelTab7,C)[2]<=p[2]          # all the tabs fit under the window
+MARKITEMS="for id,icon in pairs({[20558]=134420,[20559]=133282,[20560]=133308,[274895]=237427}) do items[id]={name='Mark',icon=icon,q=1} end "
+def t_marks():
+    ids={r['ID']:r for r in csv.DictReader(open(f'{DB}/ItemSparse.csv',encoding='utf8'))}
+    L=boot(None,MARKITEMS+'bag={[20558]=12,[20559]=30,[274895]=3} banked={[20558]=5,[274895]=27}')
+    for bg,i in L.eval('NS.MARKS').items(): assert ids[str(i)]['Display_lang']==bg+' Mark of Honor' and ids[str(i)]['MaxCount']==str(L.eval('NS.MARKS_MAX')),bg
+    L.execute('NS.TogglePanel("Rank") tick(1)'); check_layout(L)
+    got=lambda: [plain(c.count.text) for c in L.eval('NS.Pages.Rank.marks').values()]
+    assert [c.name.text for c in L.eval('NS.Pages.Rank.marks').values()]==['Warsong','Arathi','Darkspear','Alterac']
+    assert got()==['12 / 30','30 / 30','3 / 30','0 / 30'],got()                          # bags only
+    has(L,'In your bank: 5 Warsong, 27 Darkspear')
+    L.execute('bag={[20558]=13} banked={[20558]=17,[20559]=30,[274895]=30,[20560]=30} tick(1)'); assert got()[:2]==['13 / 30','0 / 30']; check_layout(L)   # a new mark shows by itself, longest bank line fits
+    L.execute('banked={} prog=nil tick(1)'); hasnt(L,'In your bank'); assert got()[0]=='13 / 30'; check_layout(L)
+    L.execute('C_Item.GetItemCount=function() return SECRET end tick(1)'); assert got()==['-']*4; check_layout(L)
 def t_rewards():
     I=load_items(); D=open(f'{A}/RewardData.lua',encoding='utf8').read()
     for i in re.findall(r'\b\d{5,6}\b',D.split('REP_REWARDS')[0].replace('71542','')): assert i in I,i

@@ -7,6 +7,7 @@ Everything about your PvP in one window: rank, weekly quests, battleground reput
 **Overview**
 - Rank Points to the next rank, and about how many battlegrounds that takes at your win rate.
 - How much still fits under this week's cap, and your win/loss record.
+- How many of each battleground's Marks of Honor you have in your bags and bank.
 
 **Weekly quests**
 - All ten Field of Honor quests: what each asks for, your progress, the Rank Points it pays and which one to do next.

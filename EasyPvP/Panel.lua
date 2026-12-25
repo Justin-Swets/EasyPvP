@@ -99,12 +99,38 @@ rank.tiles = Tiles(rank, -68, "Rank Points to go", "Battlegrounds", "This week's
 L.Heading(rank, 4, -142, "Getting there")
 rank.more = L.Inset(rank, 0, -158, IN, 102)
 rank.lines = { Line(rank.more, -11), Line(rank.more, -33), Line(rank.more, -55), Line(rank.more, -77) }
-rank.note = L.TextAt(rank, 11, "faint", "TOPLEFT", 4, -268)
-rank.note:SetText("Alterac Valley pays honor but no Rank Points, so it is left out here.")
-rank.warn = L.TextAt(rank, 12, "amber", "TOPLEFT", 4, -288)
+rank.marks = {}
+L.Heading(rank, 4, -270, "Marks in your bags")
+rank.banked = L.TextAt(rank, 11, "soft", "TOPRIGHT", -4, -271)
+for i, rep in ipairs(NS.REPS) do
+    local c = L.Inset(rank, (i - 1) * (TILE + 6), -286, TILE, 44)
+    c.icon = L.Icon(c, 26, "LEFT", 9, 0)
+    c.name = L.TextAt(c, 11, "gold", "TOPLEFT", 42, -7)
+    c.short = rep.bg:match("^%S+")
+    c.name:SetText(c.short)
+    c.count = L.TextAt(c, 13, "text", "TOPLEFT", 42, -22)
+    c.id = NS.MARKS[rep.bg]
+    rank.marks[i] = c
+end
+rank.note = L.TextAt(rank, 11, "faint", "TOPLEFT", 4, -338)
+rank.note:SetText("Alterac Valley pays no Rank Points, so the match counts above leave it out.")
+rank.warn = L.TextAt(rank, 12, "amber", "TOPLEFT", 4, -356)
+
+local function DrawMarks()
+    local Item, banked = C_Item or {}, {}
+    for _, c in ipairs(rank.marks) do
+        local bags, all = NS.Num(NS.safe(Item.GetItemCount, c.id)), NS.Num(NS.safe(Item.GetItemCount, c.id, true))
+        c.icon:SetTexture(NS.Num(NS.safe(Item.GetItemIconByID, c.id)))
+        c.count:SetText(bags and bags .. L.Paint("faint", " / " .. NS.MARKS_MAX) or "-")
+        c.count:SetTextColor(L.C((all or bags or 0) >= NS.MARKS_MAX and "amber" or "text"))
+        if bags and all and all > bags then banked[#banked + 1] = ("%d %s"):format(all - bags, c.short) end
+    end
+    rank.banked:SetText(#banked > 0 and "In your bank: " .. table.concat(banked, ", ") or "")
+end
 
 function draw.Rank()
     local r, tiles, lines = NS.ReadRank(), rank.tiles, rank.lines
+    DrawMarks()
     local week = NS.ReadWeeklies()
     lines[4]:Set("Field of Honor weeklies", week.todo == 0 and L.Paint("green", "all done for now")
         or ("%d to do, worth %s Rank Points"):format(week.todo, NS.Comma(week.points)))

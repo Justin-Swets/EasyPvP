@@ -5,7 +5,7 @@ local L = NS.Look
 local Num, Str, Tbl, safe = NS.Num, NS.Str, NS.Tbl, NS.safe
 
 local HONOR = 1792      -- currency
-local MARKS = { ["Warsong Gulch"] = 20558, ["Arathi Basin"] = 20559, ["Alterac Valley"] = 20560, ["Darkspear Islands"] = 274895 }
+local MARKS = NS.MARKS
 local BG_ORDER = { "Warsong Gulch", "Arathi Basin", "Darkspear Islands", "Alterac Valley" }
 
 ------------------------------------------------------------------------------------------------------------------------

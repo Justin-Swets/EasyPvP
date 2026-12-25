@@ -12,6 +12,10 @@ NS.REPS = {
     { bg = "Alterac Valley",    Alliance = 730,  Horde = 729 },
 }
 
+-- Marks of Honor: the item each battleground pays, and how many of each you can hold, bank included
+NS.MARKS = { ["Warsong Gulch"] = 20558, ["Arathi Basin"] = 20559, ["Alterac Valley"] = 20560, ["Darkspear Islands"] = 274895 }
+NS.MARKS_MAX = 30
+
 -- [map icon] = { owner, state }. "contested" means the owner is capturing it.
 NS.ICONS = {}
 local function Icons(owner, state, ...)
