@@ -1,15 +1,15 @@
 -- The panel behind the minimap button. Its pages: Rank (the tab says Overview), Weekly, Road to 14 (Road.lua), Rewards
--- (Rewards.lua), Reputation, History and Settings (Options.lua).
+-- (Rewards.lua), Gear (Gear.lua), Reputation, History and Settings (Options.lua).
 local _, NS = ...
 local L = NS.Look
-local W, H, PAD = 540, 484, 14
+local W, H, PAD = 640, 484, 14
 local TOP = 64                  -- room for the title bar and the emblem
 local IN = W - PAD * 2          -- width inside the margins
 local TILE = (IN - 18) / 4      -- four tiles with gaps of 6
 
 local panel = CreateFrame("Frame", "EasyPvPPanel", UIParent, "PortraitFrameTemplate")
 panel:SetSize(W, H)
-panel:SetPoint("CENTER", -260, 40)
+panel:SetPoint("CENTER", -210, 40)
 panel:SetFrameStrata("DIALOG")
 panel:SetTitle((NS.TitleText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
 L.Movable(panel, "panelPos")
@@ -53,8 +53,8 @@ local function ShowPage(name)
     if draw[name] then draw[name]() end
 end
 
--- In the order you need them: where you stand, what to do now, where that leads, what it buys, and then to look back
-local TABS = { "Rank", "Weekly", "Road to 14", "Rewards", "Reputation", "History", "Settings" }
+-- In the order you need them: where you stand, what to do now, where that leads, what it buys and what you wear, and then to look back
+local TABS = { "Rank", "Weekly", "Road to 14", "Rewards", "Gear", "Reputation", "History", "Settings" }
 local LABELS = { Rank = "Overview" }
 for i, name in ipairs(TABS) do
     local page = CreateFrame("Frame", nil, panel)
@@ -187,7 +187,7 @@ weekly.bar:SetPoint("TOPLEFT", 10, -52)
 weekly.count = L.TextAt(weekly.bar.top, 12, "text", "CENTER", 0, 0)
 L.Heading(weekly, 4, -92, "Field of Honor")
 weekly.unit = L.Text(weekly, 12, "gold", "RIGHT")
-weekly.unit:SetPoint("TOPRIGHT", weekly, "TOPLEFT", 396, -92)
+weekly.unit:SetPoint("TOPRIGHT", weekly, "TOPLEFT", 480, -92)
 weekly.unit:SetText("Rank Points")
 weekly.list = L.Inset(weekly, 0, -108, IN, 254)
 weekly.note = L.TextAt(weekly, 11, "soft", "TOPLEFT", 4, -367)
@@ -198,7 +198,7 @@ for i = 1, 10 do
     row.week = L.TextAt(weekly.list, 12, "text", "TOPLEFT", 32, y - 1)
     row.text = L.TextAt(weekly.list, 12, "soft", "TOPLEFT", 94, y - 1)
     row.points = L.Text(weekly.list, 12, "soft", "RIGHT")
-    row.points:SetPoint("TOPRIGHT", weekly.list, "TOPLEFT", 396, y - 1)
+    row.points:SetPoint("TOPRIGHT", weekly.list, "TOPLEFT", 480, y - 1)
     row.state = L.TextAt(weekly.list, 12, "soft", "TOPRIGHT", -12, y - 1)
     weekly.rows[i] = row
 end
@@ -354,8 +354,8 @@ end
 
 hist.list = L.Inset(hist, 0, -179, IN, ROWS * ROWH + 34)
 -- { heading, x of its left edge, or of its right edge when aligned right }
-local COLS = { { "Match", 72, "LEFT" }, { "When", 196, "LEFT" }, { "Length", 326, "RIGHT" }, { "Rank", 370, "RIGHT" },
-               { "Rep", 412, "RIGHT" }, { "Honor", 460, "RIGHT" }, { "Kills", 500, "RIGHT" } }
+local COLS = { { "Match", 72, "LEFT" }, { "When", 216, "LEFT" }, { "Length", 370, "RIGHT" }, { "Rank", 430, "RIGHT" },
+               { "Rep", 486, "RIGHT" }, { "Honor", 546, "RIGHT" }, { "Kills", 600, "RIGHT" } }
 local function Cell(col, size, color, y)
     local fs = L.Text(hist.list, size, color, col[3])
     if col[3] == "LEFT" then fs:SetPoint("TOPLEFT", col[2], y)

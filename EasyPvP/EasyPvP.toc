@@ -21,5 +21,6 @@ RewardData.lua
 Panel.lua
 Road.lua
 Rewards.lua
+Gear.lua
 Box.lua
 Options.lua

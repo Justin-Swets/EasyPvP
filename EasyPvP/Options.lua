@@ -58,6 +58,7 @@ button:SetScript("OnEnter", function(self)
     local bonus = NS.BonusWeeks(1)
     if bonus then GameTooltip:AddLine("Bonus battleground this week: " .. bonus[1].bg, 1, 0.82, 0) end
     GameTooltip:AddLine("Left-click: rank, weeklies, reputation, rewards and history", 1, 1, 1)
+    if NS.HasGear() then GameTooltip:AddLine("Shift-click: swap your PvP gear", 1, 1, 1) end
     GameTooltip:AddLine("Right-click: settings", 1, 1, 1)
     GameTooltip:AddLine("Drag: move this button", 1, 1, 1)
     GameTooltip:Show()
@@ -112,7 +113,9 @@ L.TextAt(page, 11, "faint", "TOPLEFT", 6, y - 42):SetText("Drag the box by its t
 
 page:SetScript("OnShow", function() for _, fn in ipairs(refreshers) do fn() end end)
 button:SetScript("OnClick", function(_, mouse)
-    if mouse == "RightButton" then ToggleOptions() else NS.TogglePanel() end
+    if mouse == "RightButton" then ToggleOptions()
+    elseif IsShiftKeyDown() then NS.SwapGear()
+    else NS.TogglePanel() end
 end)
 
 NS.OnReady(function()
@@ -151,6 +154,8 @@ SlashCmdList.EASYPVP = function(input)
     elseif cmd == "road" then NS.TogglePanel("Road to 14")
     elseif cmd == "weekly" then NS.TogglePanel("Weekly")
     elseif cmd == "rewards" then NS.TogglePanel("Rewards")
+    elseif cmd == "gear" then NS.TogglePanel("Gear")
+    elseif cmd == "swap" then NS.SwapGear()
     elseif cmd == "history" then NS.TogglePanel("History")
     elseif cmd == "test" then NS.ToggleTest()
     elseif cmd == "status" then ShowStatus()
@@ -160,6 +165,8 @@ SlashCmdList.EASYPVP = function(input)
         NS.Print("/epvp road - what every rank up to 14 still takes, and the bonus battlegrounds")
         NS.Print("/epvp weekly - Field of Honor quests")
         NS.Print("/epvp rewards - PvP gear and what it costs")
+        NS.Print("/epvp gear - pick your PvP gear")
+        NS.Print("/epvp swap - put it on, or switch back. Works in a macro")
         NS.Print("/epvp history - your matches")
         NS.Print("/epvp config - settings")
         NS.Print("/epvp test - pretend battleground, to place the box")

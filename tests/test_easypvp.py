@@ -57,6 +57,7 @@ M.SetHighlightFontObject=M.SetNormalFontObject
 function M:SetChecked(v) assert(self.kind=="CheckButton"); self.checked=v end
 atlases={}
 function M:LockHighlight() self.lock=true end function M:UnlockHighlight() self.lock=false end
+function M:SetHyperlink(l) assert(type(l)=='string') end
 function M:SetItemByID(id) assert(items[id]); self.item=id end
 function M:SetAttribute(k,v) guard(self,"SetAttribute"); self.attr[k]=v end
 function M:Show() guard(self,"Show"); if not self.shown then self.shown=true; if self.s.OnShow then self.s.OnShow(self) end end
@@ -109,6 +110,7 @@ C_QuestLog={IsQuestFlaggedCompleted=function(id) return qdone[id-96911] or false
  GetQuestRewardCurrencies=function(id) local q=quests[id-96911]; return q and {{currencyID=1792,totalRewardAmount=300},{currencyID=3468,totalRewardAmount=q[4]}} or {} end}
 timers={}
 C_Timer={After=function(n,f) timers[#timers+1]={clock+n,f} end}
+function IsShiftKeyDown() return shift end
 function UnitName() return "Me" end
 function GetRealmName() return "Realm" end
 local backdrop={SetBackdrop=function(o,b) o.bd=b end,SetBackdropColor=function(o,r,g,b,a) assert(b) o.bdc={r,g,b,a or 1} end,SetBackdropBorderColor=function(o,r,g,b,a) assert(b) o.bde={r,g,b,a or 1} end}
@@ -523,7 +525,7 @@ def t_road():
     L.execute('NS.TogglePanel("Road to 14") tick(1)'); check_layout(L)
     has(L,'Bonus battleground this week\n'); has(L,'Win 150, loss 35, until Dec 29'); has(L,'Dec 29')
     t=text(L); assert [t.count(x) for x in ('Warsong Gulch','Darkspear Islands','Arathi Basin')]==[2,2,1],t       # Dec 22, 29, Jan 5, 12, 19
-    has(L,"This week's goal, after weeklies"); has(L,'15 wins, or 10 bonus wins'); has(L,'2,500 | 15 | 10 | 24 | Open'); has(L,'Epic helm, chest | 5,150 | 42 | 28 | 67 | ~Dec 29'); has(L,'~Jan 5'); has(L,'11 | War mount | Reached'); has(L,'1,000 points from 1 weekly')
+    has(L,"This week's goal, after weeklies"); has(L,'15 wins, or 10 bonus wins'); has(L,'2,500 | 15 | 10 | 24 | Open'); has(L,'Epic helm, chest | 5,150 | 42 | 28 | 67 | ~Dec 29'); has(L,'~Jan 5'); has(L,'11 | Rank 11 | War mount | Reached'); has(L,'1,000 points from 1 weekly')
     # the guide's own numbers: from zero after all 8 quests, winning half
     L=boot(None,FULL+dec24+'prog.renownLevel=0 prog.renownReputationEarned=0 prog.renownLevelThreshold=750 prog.currentWeekProgressiveMaxLevel=12 prog.weekNumber=7'); R=road(L)
     for k,w,b,n in ((6,13,9,20),(7,29,20,47),(8,47,32,76),(9,67,45,107),(10,88,59,140),(11,111,74,178),(12,136,91,218),(13,163,109,260),(14,193,129,308)): assert (R[k].wins,R[k].bonus,R[k].battles)==(w,b,n),(k,dict(R[k]))
@@ -540,9 +542,9 @@ def t_road():
     L.execute('function GetNumBattlegroundTypes() return 2 end C_PvP={GetBattlegroundInfo=function(i) return {isHoliday=i==2,battlegroundID=i==2 and 3 or 2} end} tick(1)'); assert L.eval('NS.BonusWeeks(1)[1].bg')=='Arathi Basin'
     L.execute('C_PvP.GetBattlegroundInfo=function() return {isHoliday=SECRET,battlegroundID=SECRET} end tick(1)'); assert L.eval('NS.BonusWeeks(1)[1].bg')=='Warsong Gulch'
     L.execute('C_DateAndTime.GetSecondsUntilWeeklyReset=function() return SECRET end side=nil tick(1)'); has(L,'Not available yet'); check_layout(L); L.execute('EasyPvPMinimapButton.s.OnEnter(EasyPvPMinimapButton) prog=nil tick(1)'); check_layout(L); has(L,'24,750')
-    tabs=[L.globals()[f'EasyPvPPanelTab{i}'].lab.text for i in range(1,8)]; assert tabs==['Overview','Weekly','Road to 14','Rewards','Reputation','History','Settings'],tabs
-    for i,p in enumerate(('Rank','Weekly','Road to 14','Rewards','Reputation','History','Settings'),1): L.execute(f'EasyPvPPanelTab{i}.s.OnClick()'); assert [k for k,v in L.eval('NS.Pages').items() if v.shown]==[p]
-    C={}; p=solve(L.globals().EasyPvPPanel,C); assert solve(L.globals().EasyPvPPanelTab7,C)[2]<=p[2]          # all the tabs fit under the window
+    tabs=[L.globals()[f'EasyPvPPanelTab{i}'].lab.text for i in range(1,9)]; assert tabs==['Overview','Weekly','Road to 14','Rewards','Gear','Reputation','History','Settings'],tabs
+    for i,p in enumerate(('Rank','Weekly','Road to 14','Rewards','Gear','Reputation','History','Settings'),1): L.execute(f'EasyPvPPanelTab{i}.s.OnClick()'); assert [k for k,v in L.eval('NS.Pages').items() if v.shown]==[p]
+    C={}; p=solve(L.globals().EasyPvPPanel,C); assert solve(L.globals().EasyPvPPanelTab8,C)[2]<=p[2]          # all the tabs fit under the window
 MARKITEMS="for id,icon in pairs({[20558]=134420,[20559]=133282,[20560]=133308,[274895]=237427}) do items[id]={name='Mark',icon=icon,q=1} end "
 def t_marks():
     ids={r['ID']:r for r in csv.DictReader(open(f'{DB}/ItemSparse.csv',encoding='utf8'))}
@@ -556,6 +558,116 @@ def t_marks():
     L.execute('bag={[20558]=13} banked={[20558]=17,[20559]=30,[274895]=30,[20560]=30} tick(1)'); assert got()[:2]==['13 / 30','0 / 30']; check_layout(L)   # a new mark shows by itself, longest bank line fits
     L.execute('banked={} prog=nil tick(1)'); hasnt(L,'In your bank'); assert got()[0]=='13 / 30'; check_layout(L)
     L.execute('C_Item.GetItemCount=function() return SECRET end tick(1)'); assert got()==['-']*4; check_layout(L)
+SIM=r'''
+-- A character with bags whose items move the way the game moves them: a moment after the click, and locked until then
+inv, bags, inst, lock, cursor, moves, dead, casting, dual = {}, {[0]={},{},{},{},{}}, {}, {}, nil, {}, false, nil, true
+size={[0]=16,16,0,0,0} shift=false
+local function thing(id) return id and items[inst[id].item] end
+function link(id) return "|cffa335ee|Hitem:"..inst[id].item..":"..id.."|h["..thing(id).name.."]|h|r" end
+local function idof(l) return type(l)=="number" and l or tonumber(l:match("item:(%d+)")) end
+local loc={CreateFromEquipmentSlot=function(_,s) assert(inv[s]) return {inv=s} end,CreateFromBagAndSlot=function(_,b,s) assert(bags[b][s]) return {b=b,s=s} end} ItemLocation=loc
+local function at(p) if p.inv then return inv[p.inv] end return bags[p.b][p.s] end
+C_Item.GetItemGUID=function(p) return "Item-"..assert(at(p)) end
+local old=C_Item.GetItemInfoInstant C_Item.GetItemInfoInstant=function(l) return old(idof(l)) end
+C_Item.GetItemInfo=function(l) local i=items[idof(l)]; return i.name,l,i.q,i.ilvl,i.req end
+function GetInventoryItemLink(u,s) return inv[s] and link(inv[s]) end
+function IsInventoryItemLocked(s) return lock["i"..s] or false end
+function CursorHasItem() return cursor~=nil end function GetCursorInfo() if cursor then return "item" end return money_on_cursor end
+function ClearCursor() if cursor then lock[cursor.key]=nil end cursor=nil end
+local function fits(id,s) local k=thing(id).slot:gsub("INVTYPE_","")
+ local m={HEAD={1},NECK={2},SHOULDER={3},CLOAK={15},CHEST={5},ROBE={5},WRIST={9},HAND={10},WAIST={6},LEGS={7},FEET={8},FINGER={11,12},TRINKET={13,14},WEAPON={16,17},["2HWEAPON"]={16},WEAPONMAINHAND={16},WEAPONOFFHAND={17},SHIELD={17},HOLDABLE={17},RANGED={18},RANGEDRIGHT={18},THROWN={18},RELIC={18}}
+ for _,x in ipairs(m[k] or {}) do if x==s then return true end end return false end
+local function free() for b=0,4 do for s=1,size[b] do if not bags[b][s] and not lock["b"..b.."."..s] then return b,s end end end end
+local function put(p,id) if p.inv then inv[p.inv]=id else bags[p.b][p.s]=id end end
+local function place(p,key)
+ assert(not combat and not dead,"moved gear in combat or dead")
+ local c=cursor
+ if not c then if lock[key] or not at(p) then return end cursor={p=p,key=key,id=at(p)} lock[key]=true return end
+ if c.key==key then lock[key]=nil cursor=nil return end
+ if lock[key] then return end
+ if p.inv then assert(fits(c.id,p.inv),"wrong slot") end
+ if c.p.inv and at(p) and not fits(at(p),c.p.inv) then return end
+ lock[key]=true cursor=nil moves[#moves+1]=c.key..">"..key
+ C_Timer.After(lag or 0.4,function() lock[key]=nil lock[c.key]=nil
+  local off = p.inv==16 and thing(c.id).slot=="INVTYPE_2HWEAPON" and inv[17] and 17 or p.inv==17 and inv[16] and thing(inv[16]).slot=="INVTYPE_2HWEAPON" and 16
+  local other=at(p) put(p,c.id) put(c.p,other)
+  if off then local b,s=free() if not b then put(p,other) put(c.p,c.id) return end bags[b][s]=inv[off] inv[off]=nil end end)
+end
+function PickupInventoryItem(s) place({inv=s},"i"..s) end
+C_Container={GetContainerNumSlots=function(b) return size[b] end,GetContainerItemLink=function(b,s) return bags[b][s] and link(bags[b][s]) end,
+ GetContainerItemID=function(b,s) return bags[b][s] and inst[bags[b][s]].item end,PickupContainerItem=function(b,s) place({b=b,s=s},"b"..b.."."..s) end,
+ GetContainerItemInfo=function(b,s) local id=bags[b][s]; return id and {isLocked=lock["b"..b.."."..s] or false,isBound=not inst[id].unbound} end,
+ GetContainerNumFreeSlots=function(b) local n=0 for s=1,size[b] do if not bags[b][s] then n=n+1 end end return n,0 end}
+C_PaperDollInfo={CursorCanGoInSlot=function(s) return cursor~=nil and fits(cursor.id,s) end,GetInventorySlotInfoForInvSlot=function(s) return s,136516 end}
+C_PlayerInfo={CanUseItem=function(id) return not items[id].no end} function CanDualWield() return dual end
+function UnitIsDeadOrGhost() return dead end function UnitCastingInfo() return casting end function UnitChannelInfo() end
+function make(id,item) inst[id]={item=item} return id end
+for id,x in pairs({[1]={"Old Helm","HEAD"},[2]={"PvP Helm","HEAD"},[3]={"Ring A","FINGER"},[4]={"Ring B","FINGER"},[5]={"Old Sword","WEAPON"},[6]={"Old Shield","SHIELD"},[7]={"PvP Greatsword","2HWEAPON"},
+ [8]={"Old Trinket","TRINKET"},[9]={"PvP Trinket","TRINKET"},[10]={"PvP Chest","ROBE"},[11]={"Old Chest","CHEST"},[12]={"Potion",""},[13]={"Mage Hat","HEAD"},[14]={"PvP Cloak","CLOAK"}}) do
+ items[id]={name=x[1],slot=x[2]=="" and "" or "INVTYPE_"..x[2],icon=134420,class=4,sub=0,kind="",q=4,ilvl=50+id,req=60} make(id,id) end
+items[13].no=true
+inv={[1]=1,[5]=11,[11]=3,[12]=4,[13]=8,[16]=5,[17]=6} bags[0]={2,7,9,10,12,13,14}
+function worn() local t={} for s=1,18 do t[#t+1]=inv[s] and s..":"..inv[s] or nil end return table.concat(t," ") end
+function count() local n=0 for _ in pairs(inv) do n=n+1 end for b=0,4 do for s=1,size[b] do if bags[b][s] then n=n+1 end end end return n end
+'''
+def t_swap():
+    slots={1:'Head',5:'Chest',15:'Back',11:'Finger 1',12:'Finger 2',13:'Trinket 1',16:'Main hand',17:'Off hand'}
+    def click(L,label,btn='LeftButton'):
+        o=[o for o in L.globals().all.values() if visible(o) and o.s.OnClick and ((o.lab and o.lab.text==label) or (o.name and not isinstance(o.name,str) and o.parent.tmpl!='BackdropTemplate' and plain(o.top.text).split('  ')[0]==label))]; assert len(o)==1,(label,len(o)); o[0].s.OnClick(o[0],btn)
+    def rows(L): return [o.name.text for o in L.globals().all.values() if o.parent is not None and o.name and not isinstance(o.name,str) and visible(o) and o.parent.tmpl=='BackdropTemplate']
+    def choose(L,label,name):
+        click(L,label); o=[o for o in L.globals().all.values() if visible(o) and o.name and not isinstance(o.name,str) and o.parent.tmpl=='BackdropTemplate' and o.name.text==name]; assert len(o)==1,(label,name,rows(L)); o[0].s.OnClick(o[0]); check_layout(L)
+    W=lambda L: L.eval('worn()'); START='1:1 5:11 11:3 12:4 13:8 16:5 17:6'
+    def ready():
+        L=boot(None,SIM); L.execute('NS.TogglePanel("Gear") tick(1)'); return L
+    L=ready(); check_layout(L); has(L,'Pick your PvP gear below'); click(L,'Put on PvP gear'); assert 'pick your PvP gear' in L.eval('(said())'); assert W(L)==START
+    click(L,'Head'); assert rows(L)==['PvP Helm','Old Helm'],rows(L); check_layout(L); click(L,'Head'); assert rows(L)==[]        # only what goes there and can be worn, best first
+    for s,n in (('Head','PvP Helm'),('Chest','PvP Chest'),('Back','PvP Cloak'),('Trinket 1','PvP Trinket'),('Main hand','PvP Greatsword'),('Finger 1','Ring B'),('Finger 2','Ring A')): choose(L,s,n)
+    n=L.eval('count()'); click(L,'Put on PvP gear'); L.execute('tick(6)'); on='1:2 5:10 11:4 12:3 13:9 15:14 16:7'
+    assert W(L)==on,W(L); has(L,'Your PvP gear is on'); check_layout(L); assert L.eval('count()')==n and 'your PvP gear is on' in L.eval('(said())')
+    click(L,'Switch back'); L.execute('tick(6)'); assert W(L)==START,W(L); assert L.eval('count()')==n; has(L,'Your other gear is on'); assert 'could not' not in L.eval('(said())') and 'not in your bags' not in L.eval('(said())')
+    # by itself, into and out of a battleground, over and over; a /reload inside changes nothing
+    ENTER='world={inside=true,id=489} fire("PLAYER_ENTERING_WORLD",false,false) '; LEAVE='world={inside=false} fire("PLAYER_ENTERING_WORLD",false,false) '
+    for _ in range(3):
+        L.execute(ENTER+'tick(8)'); assert W(L)==on,W(L)
+        L.execute('fire("PLAYER_ENTERING_WORLD",false,true) tick(4)'); assert W(L)==on
+        L.execute(LEAVE+'tick(8)'); assert W(L)==START,W(L)
+    L.execute(ENTER+'tick(8) NS.SwapGear() tick(6)'); assert W(L)==START; L.execute('fire("PLAYER_ENTERING_WORLD",false,true) tick(4)'); assert W(L)==START; L.execute(LEAVE+'tick(4)'); assert W(L)==START   # your own click counts
+    L.execute(ENTER+'tick(8)'); L.execute(LEAVE+'combat=true tick(5)'); assert W(L)==on; has(L,'Swaps as soon as combat ends'); check_layout(L); L.execute('combat=false tick(6)'); assert W(L)==START   # waits for combat
+    L.execute(ENTER+'dead=true tick(3) dead=false casting="Hearthstone" tick(3)'); assert W(L)==START; L.execute('casting=nil money_on_cursor="money" tick(3)'); assert W(L)==START; L.execute('money_on_cursor=nil tick(6)'); assert W(L)==on
+    L.execute(LEAVE+'lag=1.7 tick(12)'); assert W(L)==START,W(L); L.execute('lag=nil')                                                  # a slow server
+    L.execute('combat=true NS.SwapGear() tick(1) NS.SwapGear() combat=false tick(4)'); assert W(L)==START and L.eval('NS.db.gear["Me-Realm"].before') is None    # changed your mind
+    L.execute('EasyPvPDB.gearAuto=false '+ENTER+'tick(6)'); assert W(L)==START; L.execute(LEAVE+'tick(4) EasyPvPDB.gearAuto=true')
+    # saved between sessions, also halfway
+    L.execute(ENTER+'tick(8)'); G=L.eval('NS.db.gear["Me-Realm"]'); assert G.before[17] and G.before[15] is False and G.inside
+    # new pick while wearing it goes on, and the old one still comes back
+    L.execute('make(20,2) bags[0][12]=20 items[2].ilvl=70 tick(1)')
+    click(L,'Head'); two=[o for o in L.globals().all.values() if visible(o) and o.name and not isinstance(o.name,str) and o.parent.tmpl=='BackdropTemplate' and o.name.text=='PvP Helm' and o.item.guid=='Item-20']; two[0].s.OnClick(two[0]); L.execute('tick(4)'); assert '1:20 ' in W(L),W(L)      # the same helm with another enchant
+    L.execute(LEAVE+'tick(8)'); assert W(L)==START,W(L)
+    # shield with a two-hander: said so, and not worn; in the bank: named, the rest goes on
+    choose(L,'Off hand','Old Shield'); has(L,'not used with a two-hander'); L.execute('for s=1,16 do if bags[0][s]==9 then bags[0][s]=nil end end tick(1)'); has(L,'not in your bags'); check_layout(L)
+    L.execute('NS.SwapGear() tick(8)'); assert '13:8' in W(L) and '1:20' in W(L) and '16:7' in W(L); assert 'not in your bags: ' in L.eval('(said())'); L.execute('NS.SwapGear() tick(8)'); assert W(L)==START,W(L)
+    # bags full: a two-hander can't push out the shield; it ends by itself, nothing is lost
+    click(L,'Clear'); has(L,'Pick your PvP gear below'); choose(L,'Main hand','PvP Greatsword'); L.execute('size={[0]=0,0,0,0,0} size[0]=16 for s=1,16 do bags[0][s]=bags[0][s] or make(100+s,12) end'); n=L.eval('count()')
+    L.execute('NS.SwapGear() tick(25)'); assert W(L)==START and L.eval('count()')==n; assert 'are your bags full?' in L.eval('(said())'); L.execute('NS.SwapGear() tick(5)'); assert W(L)==START
+    # right-click clears; wear it all; nothing to switch back to
+    click(L,'Main hand','RightButton'); click(L,"Use what I'm wearing"); has(L,'Your PvP gear is on'); check_layout(L); L.execute('NS.SwapGear() tick(2)'); assert 'already wearing' in L.eval('(said())'); m=L.eval('#moves'); L.execute(ENTER+'tick(5) '+LEAVE+'tick(5)'); assert L.eval('#moves')==m
+    # one hand each way: weapon and shield for PvP, two-hander before
+    L=boot(None,SIM+'inv[16]=7 inv[17]=nil bags[0][2]=5 bags[0][8]=6 '); L.execute('NS.TogglePanel("Gear") tick(1)'); choose(L,'Main hand','Old Sword'); choose(L,'Off hand','Old Shield'); a=W(L); L.execute('NS.SwapGear() tick(6)'); assert W(L).endswith('16:5 17:6'),W(L); L.execute('NS.SwapGear() tick(6)'); assert W(L)==a,W(L)
+    # an empty slot gets empty again
+    L=boot(None,SIM); L.execute('NS.TogglePanel("Gear") tick(1)'); choose(L,'Back','PvP Cloak'); L.execute('shift=true EasyPvPMinimapButton.s.OnClick(EasyPvPMinimapButton,"LeftButton") shift=false tick(4)'); assert '15:14' in W(L); L.execute('SlashCmdList.EASYPVP("swap") tick(4)'); assert W(L)==START
+    # a new session while the swap was cut short finishes it
+    L=boot('EasyPvPDB={gear={["Me-Realm"]={picks={[1]={guid="Item-2",link="|Hitem:2:2|h[PvP Helm]|h"}},target="on"}}}',SIM); L.execute('tick(5)'); assert W(L).startswith('1:2 ')
+    # items unknown just after loading, then secret values and missing functions
+    L=boot('EasyPvPDB={gear={["Me-Realm"]={picks={[1]={guid="Item-2",link="|Hitem:2:2|h[PvP Helm]|h"}}}}}',SIM); L.execute('g=C_Item.GetItemGUID C_Item.GetItemGUID=function() end '+ENTER+'tick(3)'); assert W(L)==START; L.execute('C_Item.GetItemGUID=g tick(4)'); assert W(L).startswith('1:2 ')
+    L.execute('C_Item.GetItemGUID=function() return SECRET end GetInventoryItemLink=function() return SECRET end NS.TogglePanel("Gear") tick(2) NS.SwapGear() tick(20)'); check_layout(L)
+    L=boot(); L.execute('NS.TogglePanel("Gear") tick(1)'); check_layout(L); L.execute('NS.SwapGear()')
+def t_titles():
+    A_='Private,Corporal,Sergeant,Master Sergeant,Sergeant Major,Knight,Knight-Lieutenant,Knight-Captain,Knight-Champion,Lieutenant Commander,Commander,Marshal,Field Marshal,Grand Marshal'; H_='Scout,Grunt,Sergeant,Senior Sergeant,First Sergeant,Stone Guard,Blood Guard,Legionnaire,Centurion,Champion,Lieutenant General,General,Warlord,High Warlord'
+    for i,(side,names) in enumerate((('Horde',H_),('Alliance',A_))):
+        L=boot(None,FULL+f'side="{side}" '+' '.join(f'PVP_RANK_{k+5}_{i}="{n}"' for k,n in enumerate(names.split(',')))+' prog.currentWeekProgressiveMaxLevel=12'); L.execute('NS.TogglePanel("Road to 14") tick(1)'); check_layout(L)
+        for k,n in enumerate(names.split(',')): has(L,f'{k+1} | {n} | ')
+        for r in range(0,14): L.execute(f'prog.renownLevel={r} prog.currentWeekProgressiveMaxLevel={r+1} tick(1)'); has(L,names.split(',')[r]+f', Rank {r+1}'); check_layout(L)
 def t_rewards():
     I=load_items(); D=open(f'{A}/RewardData.lua',encoding='utf8').read()
     for i in re.findall(r'\b\d{5,6}\b',D.split('REP_REWARDS')[0].replace('71542','')): assert i in I,i

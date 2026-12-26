@@ -96,8 +96,8 @@ end
 -- Boxes
 ------------------------------------------------------------------------------------------------------------------------
 -- A small stand-alone window: the stone of the game's windows with a bronze edge
-function L.NewPane(name)
-    local f = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
+function L.NewPane(name, parent)
+    local f = CreateFrame("Frame", name, parent or UIParent, "BackdropTemplate")
     f:SetBackdrop({
         bgFile = "Interface\\FrameGeneral\\UI-Background-Rock", tile = true, tileSize = 256,
         edgeFile = BORDER, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 },

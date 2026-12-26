@@ -19,6 +19,8 @@ NS.DEFAULTS = {
     records     = {},      -- [character] = { w = wins, l = losses } since EasyPvP was installed
     prices      = {},      -- [character][item] = what a vendor asked, where it differs from the list
     history     = {},      -- [character] = list of matches, see History.lua
+    gear        = {},      -- [character] = PvP gear, see Gear.lua
+    gearAuto    = true,    -- swap it by itself when entering and leaving a battleground
     current     = nil,     -- the match being recorded for the history
     match       = nil,     -- the battleground in progress, so timers survive a /reload
 }

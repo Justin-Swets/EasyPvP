@@ -1,5 +1,12 @@
 # EasyPvP
 
+## v2.6.0
+
+- New Gear tab: pick your PvP gear once, then put it on and switch back with one click. Also with Shift-click on the minimap button, or /epvp swap in a macro.
+- Your PvP gear goes on by itself when you enter a battleground, and your other gear comes back when you leave. It can be turned off on the Gear tab. In combat the swap waits until combat ends.
+- Road to 14: every rank shows its name.
+- The window is a little wider.
+
 ## v2.5.0
 
 - Overview: how many of each battleground's Marks of Honor are in your bags, and in your bank. The number turns orange at the limit of 30.

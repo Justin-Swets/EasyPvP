@@ -106,8 +106,8 @@ end
 
 local list = L.Inset(page, 0, -102, IN, 264)
 -- { heading, x of its left edge, or of its right edge when aligned right }
-local COLS = { { "Rank", 32, "LEFT" }, { "Unlocks", 72, "LEFT" }, { "Points to go", 270, "RIGHT" }, { "Wins", 312, "RIGHT" },
-               { "or bonus wins", 396, "RIGHT" }, { "", 444, "RIGHT" }, { "Opens", 500, "RIGHT" } }
+local COLS = { { "Rank", 32, "LEFT" }, { "Unlocks", 188, "LEFT" }, { "Points to go", 376, "RIGHT" }, { "Wins", 417, "RIGHT" },
+               { "or bonus wins", 500, "RIGHT" }, { "", 548, "RIGHT" }, { "Opens", 604, "RIGHT" } }
 local function Cell(col, color, y)
     local fs = L.Text(list, 11, color, col[3])
     if col[3] == "LEFT" then fs:SetPoint("TOPLEFT", col[2], y)
@@ -121,6 +121,7 @@ for i = 1, #TOTALS do
     local row = { badge = L.Icon(list, 16, "TOPLEFT", 10, y + 2) }
     row.badge:SetTexture(("Interface\\PvPRankBadges\\PvPRank%02d"):format(i))
     for j, col in ipairs(COLS) do row[j] = Cell(col, "soft", y) end
+    row.title = L.TextAt(list, 11, "soft", "TOPLEFT", 52, y)
     row[1]:SetText(i)
     row[2]:SetText(UNLOCKS[i])
     rows[i] = row
@@ -151,7 +152,7 @@ local function DrawGoal(r, road)
         goal.sub:SetText(later and later.opens and ("Rank %d opens around %s"):format(r.capRank + 1, Day(Now() + later.opens)) or "The next one opens later")
     else
         local e = road[aim]
-        goal.title:SetText(("Rank %d"):format(aim))
+        goal.title:SetText(("%s, Rank %d"):format(NS.RankTitle(aim), aim))
         if road.quests > 0 and e.wins > 0 then goal.label:SetText("This week's goal, after weeklies") end
         goal.sub:SetText(e.wins == 0 and "Your weeklies alone get you there"
             or ("%s, or %s"):format(Count(e.wins, "win", "wins"), Count(e.bonus, "bonus win", "bonus wins")))
@@ -178,6 +179,8 @@ NS.Draw["Road to 14"] = function()
         local e = road[i]
         local done, nxt = r and r.rank >= i, r and r.rank + 1 == i
         for j = 1, #COLS do row[j]:SetTextColor(L.C(done and "faint" or nxt and "text" or "soft")) end
+        row.title:SetText(NS.RankTitle(i))
+        row.title:SetTextColor(L.C(done and "faint" or nxt and "text" or "soft"))
         row.badge:SetAlpha(done and 0.5 or 1)
         for j = 4, 7 do row[j]:SetText("") end
         if done then

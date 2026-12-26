@@ -14,10 +14,12 @@ capture timers, a win predictor and team calls.
 - **Overview:** Rank Points to the next rank, about how many battlegrounds that takes, this week's cap, your record and
   the Marks of Honor in your bags.
 - **Weekly:** all ten Field of Honor quests, your progress, what each pays and which one to do next.
-- **Road to 14:** what every rank unlocks and still takes, in points, wins, bonus wins and battlegrounds; when the next
+- **Road to 14:** what every rank, by name, unlocks and still takes, in points, wins, bonus wins and battlegrounds; when the next
   ranks open; your goal this week; and the bonus battleground of this week and the next four.
 - **Rewards:** what rank, Honor, marks and reputation buy, with prices, requirements and the vendor's location. Shows
   what you own, what you can afford and what a full set still costs.
+- **Gear:** pick your PvP gear, then one click puts it on and another switches back to what you wore. Does it by itself
+  when you enter and leave a battleground (can be turned off).
 - **Reputation:** your standing with each battleground faction, and about how many matches and hours until Exalted.
 - **History:** result, length, Rank Points, reputation, Honor and kills of every match, with your last seven days on top.
 - **Settings:** turn parts on or off, lock the battleground box, or show a test box to place it.
@@ -38,7 +40,8 @@ Appears only inside battlegrounds.
 | Command | What it does |
 |---|---|
 | `/epvp` | Open or close the window |
-| `/epvp road` / `weekly` / `rewards` / `history` | Open that page |
+| `/epvp road` / `weekly` / `rewards` / `gear` / `history` | Open that page |
+| `/epvp swap` | Put your PvP gear on, or switch back |
 | `/epvp config` | Settings |
 | `/epvp test` | A pretend battleground, to place the box |
 | `/epvp minimap` | Show or hide the minimap button |

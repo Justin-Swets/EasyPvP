@@ -24,6 +24,11 @@ Everything about your PvP in one window: rank, weekly quests, battleground reput
 - What a full set still costs, how many marks you're missing, and about how many battlegrounds that takes.
 - Hover for the item's tooltip, Ctrl-click to try it on, and mark the vendor on your map.
 
+**PvP gear swap**
+- Pick your PvP gear once, then one click puts it on and another switches back to what you wore before.
+- Swaps by itself when you enter and leave a battleground. You can turn that off.
+- Also with Shift-click on the minimap button, or `/epvp swap` in a macro on your action bar. During combat the swap waits until combat ends.
+
 **Reputation**
 - Your standing with all four battleground factions, and about how many matches and hours until Exalted, based on your own recent matches.
 
@@ -43,6 +48,8 @@ Everything about your PvP in one window: rank, weekly quests, battleground reput
 |---|---|
 | `/epvp` | Open or close the window |
 | `/epvp road` | What every rank still takes, and the bonus battlegrounds |
+| `/epvp gear` | Pick your PvP gear |
+| `/epvp swap` | Put it on, or switch back |
 | `/epvp weekly` | Field of Honor quests |
 | `/epvp rewards` | PvP gear and what it costs |
 | `/epvp history` | Your matches |

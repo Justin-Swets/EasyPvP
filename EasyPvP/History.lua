@@ -18,6 +18,7 @@ local cur   -- the match being recorded; saved as NS.db.current so it survives a
 local function CharKey()
     return (Str(safe(UnitName, "player")) or "?") .. "-" .. (Str(safe(GetRealmName)) or "?")
 end
+NS.CharKey = CharKey
 
 -- This character's matches, oldest first:
 -- { bg, t = when it began, len = seconds, res = "win"/"loss"/"draw" or nil if left early, rank, rep, honor, kills, partial }
