@@ -1,5 +1,9 @@
 # EasyPvP
 
+## v2.7.1
+
+- Fixed: the history could show far too many kills for a match, such as 549 in Warsong Gulch. Honor is protected from the same mistake. Matches already saved with an impossible number show "-" for kills.
+
 ## v2.7.0
 
 - Raid warnings and team calls start with "EasyPvP:", so your team sees where they come from.

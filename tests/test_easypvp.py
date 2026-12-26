@@ -510,6 +510,25 @@ def t_history():
     L.execute('world={inside=true,id=529} fire("PLAYER_ENTERING_WORLD",false,false) tick(9) world={inside=false} fire("PLAYER_ENTERING_WORLD",true,false) tick(9)'); assert L.eval('#NS.History()')==n+4 and L.eval('NS.db.current') is None
     L.execute('for i=1,320 do '+play(1,0)+' end'); assert L.eval('#NS.History()')==300
     L.execute('local s for _,f in ipairs(all) do s=s or f.s.OnMouseWheel and f end for i=1,400 do s.s.OnMouseWheel(s,-1) end'); check_layout(L)
+def t_counters():
+    IN_='world={inside=true,id=489} fire("PLAYER_ENTERING_WORLD",false,false) '; OUT='fire("PVP_MATCH_COMPLETE",0) tick(2) world={inside=false} fire("PLAYER_ENTERING_WORLD",false,false) tick(6) '
+    last=lambda L: (lambda e:(e.kills,e.honor))(L.eval('NS.History()[#NS.History()]'))
+    BACK='hks=503 honor=17000 '; ZERO='hks=0 honor=0 '; FIGHT='tick(60) hks=hks+20 honor=honor+300 tick(60) hks=hks+26 honor=honor+295 '
+    L=boot(None,BACK); L.execute(IN_+FIGHT+OUT); assert last(L)==(46,595),last(L)
+    # the counters read 0 on arrival: in the first match of a session, and in a later one
+    for first in (True,False):
+        L=boot(None,BACK); L.execute('' if first else IN_+FIGHT+OUT); L.execute('H,K=honor,hks '+ZERO+IN_+'tick(6) honor,hks=H,K '+FIGHT+OUT); assert last(L)==(46,595),last(L)
+    # 0 for a moment in the middle, on the way out, and across a /reload
+    L=boot(None,BACK); L.execute(IN_+FIGHT+'tick(6) H,K=honor,hks '+ZERO+'tick(11) honor,hks=H,K tick(6) hks=hks+3 '+OUT); assert last(L)==(49,595),last(L)
+    L=boot(None,BACK); L.execute(IN_+FIGHT+'fire("PVP_MATCH_COMPLETE",0) tick(6) H,K=honor,hks '+ZERO+'world={inside=false} fire("PLAYER_ENTERING_WORLD",false,false) tick(6) honor,hks=H,K tick(20)'); assert last(L)==(46,595),last(L)
+    L=boot(None,BACK); L.execute(IN_+FIGHT+'tick(6) H,K=honor,hks '+ZERO+'fire("PLAYER_ENTERING_WORLD",false,true) tick(6) honor,hks=H,K tick(6) hks=hks+3 '+OUT); assert last(L)==(49,595),last(L)
+    # a new day starts during the match: the count goes on
+    L=boot(None,BACK); L.execute(IN_+FIGHT+'tick(6) hks=0 tick(20) hks=4 tick(6) hks=9 '+OUT); assert last(L)[0]==46+9,last(L)
+    # a match saved by 2.7.0 while it was running still ends well
+    L=boot('EasyPvPDB={current={id=489,key="Me-Realm",start={kills=500,honor=16000,rep=1,rank=1},entry={bg="Warsong Gulch",t=1000000,len=0,kills=3,honor=1000}}}','world={inside=true,id=489} '+BACK); L.execute('hks=510 tick(6) '+OUT); assert last(L)[0]==10
+    # wrong numbers already saved are dropped, right ones stay
+    L=boot('EasyPvPDB={history={["Me-Realm"]={{bg="Warsong Gulch",t=1000000,len=1069,res="win",kills=549,honor=595},{bg="Alterac Valley",t=1000000,len=2400,res="win",kills=190},{bg="Warsong Gulch",t=1000000,len=1759,res="win",kills=81}}}}')
+    assert [L.eval(f'NS.History()[{i}].kills') for i in (1,2,3)]==[None,190,81] and L.eval('NS.History()[1].honor')==595; L.execute('NS.TogglePanel("History") tick(1)'); has(L,'+595 | -'); check_layout(L)
 def t_weekly():
     L=boot(None,'prog.weekNumber=3'); assert L.eval('asked[96912] and asked[96921]')           # week 4 is out
     L.execute('NS.TogglePanel("Weekly") tick(1)'); has(L,'Do next: Week 1'); has(L,'Pick it up from Wizzik'); has(L,'Field of Honor | Rank Points'); has(L,'Week 1 | Win 10 duels | +500 | Pick it up'); check_layout(L)

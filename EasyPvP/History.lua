@@ -11,6 +11,8 @@ local LEAVE    = 5         -- seconds after leaving for the last rewards to arri
 local RESUME   = 3 * 3600  -- a match older than this can't still be running after a /reload
 local RECENT   = 20        -- matches the Exalted estimate looks back on...
 local ENOUGH   = 3         -- ...and how few it needs
+-- More than this between two looks was not earned: the game's counter was not there yet, or came back after a gap
+local LEAP     = { kills = 40, honor = 3000, rep = 2000, rank = 1500 }
 local NO_POINTS = "Alterac Valley"   -- pays honor and reputation, but no Rank Points
 
 local cur   -- the match being recorded; saved as NS.db.current so it survives a /reload
@@ -51,16 +53,30 @@ local function Standing(bg)
     end
 end
 
+local seen = {}   -- the latest number read of each, since login
+
 local function Update()
     local e, r = cur.entry, NS.ReadRank()
+    cur.last = cur.last or {}
     local now = {
         rank = r and r.total, rep = Standing(e.bg), honor = NS.ReadHonor(),
         kills = Num((safe(GetPVPSessionStats))),
     }
     for key, value in pairs(now) do
-        -- A counter that went down was reset or spent: carry on from what was already earned
-        if not cur.start[key] or value < cur.start[key] then cur.start[key] = value - (e[key] or 0) end
-        e[key] = value - cur.start[key]
+        -- The honor and kill counters can read 0 for a moment, such as right after a loading screen
+        local gap = value == 0 and (key == "kills" or key == "honor") and (seen[key] or cur.last[key] or 0) > 0
+        if not gap then
+            local last = cur.last[key]
+            -- Kills start over from 0 on a new day, so what they say then is new. Any other counter that went down was
+            -- spent, and one that leapt was not there before: carry on from what was already earned.
+            if key == "kills" and last and value < last and value <= LEAP.kills then
+                cur.start[key] = -(e[key] or 0)
+            elseif not cur.start[key] or value < cur.start[key] or last and value - last > LEAP[key] then
+                cur.start[key] = value - (e[key] or 0)
+            end
+            e[key] = value - cur.start[key]
+            cur.last[key], seen[key] = value, value
+        end
     end
 end
 
@@ -77,6 +93,15 @@ local function Begin(id, partial)
     NS.db.current = cur
     Update()
 end
+
+-- Versions before 2.7.1 could count a whole day's kills in one match. The real number is lost, so show none.
+NS.OnReady(function()
+    for _, list in pairs(NS.db.history) do
+        for _, e in ipairs(list) do
+            if e.kills and e.kills > 100 and e.kills > 15 * math.max(1, (e.len or 0) / 60) then e.kills = nil end
+        end
+    end
+end)
 
 NS.On("PLAYER_ENTERING_WORLD", function(login, reload)
     local inside, kind = safe(IsInInstance)
