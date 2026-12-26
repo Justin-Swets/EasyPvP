@@ -111,6 +111,57 @@ test:SetPoint("TOPLEFT", 4, y - 10)
 test:SetScript("OnClick", NS.ToggleTest)
 L.TextAt(page, 11, "faint", "TOPLEFT", 6, y - 42):SetText("Drag the box by its top edge to move it. It can't be moved or changed during combat.")
 
+-- Share the addon in battleground chat. Only a secure button may speak there, and the game freezes every window that
+-- holds or touches one during combat. So the real button stands on its own, right over a plain one that keeps its place,
+-- and is gone while you fight or when there is nothing to click.
+local AD = NS.SAYS .. "free addon with battleground timers, win predictor, PvP rank tracking and one-click gear swap. Get it on CurseForge, search for EasyPvP."
+local AGAIN = 60            -- seconds before it can be shared again
+local SHARE = "Share in battleground chat"
+local shared, share
+local place = L.Button(page, SHARE, 190, 24)
+place:SetPoint("TOPLEFT", 204, y - 10)
+local function NewShare()       -- made when first needed, as that is not possible during combat either
+    local b = L.Button(UIParent, SHARE, 190, 24, "SecureActionButtonTemplate")
+    b:SetFrameStrata("DIALOG")
+    b:SetFrameLevel(500)
+    b:RegisterForClicks("LeftButtonUp")
+    b:SetAttribute("useOnKeyDown", false)
+    b:SetAttribute("type", "macro")
+    b:SetAttribute("macrotext", "/i " .. AD)
+    b:SetScript("PostClick", function() shared = GetTime() end)
+    return b
+end
+local function HideShare()
+    if share then share:Hide() end
+    place:Show()
+end
+
+local function WhyNot()
+    if NS.testing or not NS.Match() then return "you can share EasyPvP while you are in a battleground. It says: " .. AD end
+    if InCombatLockdown() then return "you can share EasyPvP when combat ends." end
+    if shared and GetTime() - shared < AGAIN then return "you just shared EasyPvP. Give it a minute." end
+end
+local function PlaceShare()
+    if InCombatLockdown() then return end
+    local x, bottom = place:GetLeft(), place:GetBottom()
+    if WhyNot() or not page:IsVisible() or not x or not bottom then
+        HideShare()
+        return
+    end
+    share = share or NewShare()
+    if share.x ~= x or share.bottom ~= bottom then
+        share.x, share.bottom = x, bottom
+        share:ClearAllPoints()
+        share:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, bottom)
+    end
+    share:Show()
+    place:Hide()
+end
+place:SetScript("OnClick", function() local why = WhyNot() if why then NS.Print("%s", why) end end)
+page:SetScript("OnUpdate", PlaceShare)
+page:SetScript("OnHide", function() if not InCombatLockdown() then HideShare() end end)
+NS.On("PLAYER_REGEN_DISABLED", HideShare)      -- the last moment it can be moved
+
 page:SetScript("OnShow", function() for _, fn in ipairs(refreshers) do fn() end end)
 button:SetScript("OnClick", function(_, mouse)
     if mouse == "RightButton" then ToggleOptions()

@@ -80,6 +80,7 @@ local function CallButton(label, text, x, y, w)
     usedButtons = usedButtons + 1
     local b = buttons[usedButtons] or NewCallButton()
     buttons[usedButtons] = b
+    text = NS.SAYS .. text
     b.says, b.shift = text, NS.IsLeader()
     b:SetText(label)
     b:SetAttribute("macrotext", not NS.testing and "/i " .. text or nil)

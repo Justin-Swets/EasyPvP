@@ -62,8 +62,11 @@ function M:SetItemByID(id) assert(items[id]); self.item=id end
 function M:SetAttribute(k,v) guard(self,"SetAttribute"); self.attr[k]=v end
 function M:Show() guard(self,"Show"); if not self.shown then self.shown=true; if self.s.OnShow then self.s.OnShow(self) end end
  for _,c in ipairs(self.kids) do if c.shown and c.s.OnShow then c.s.OnShow(c) end end end
-function M:Hide() guard(self,"Hide"); self.shown=false end
+local function gone(o) if o.s.OnHide then o.s.OnHide(o) end for _,c in ipairs(o.kids) do if c.shown then gone(c) end end end
+function M:Hide() guard(self,"Hide"); local was=self.shown; self.shown=false; if was then gone(self) end end
+function M:GetLeft() return SOLVE(self,1) end function M:GetBottom() return SOLVE(self,4) end
 function M:IsShown() return self.shown end
+function M:IsVisible() local o=self while o do if not o.shown then return false end o=o.parent end return true end
 function M:GetWidth() return self.w or 140 end
 function M:SetScript(k,f) self.s[k]=f end
 function M:HookScript(k,f) local o=self.s[k]; self.s[k]=function(...) if o then o(...) end f(...) end end
@@ -173,7 +176,7 @@ def load_items():
     return I
 ITEMS=_items()
 def boot(db=None, pre=''):
-    L=LuaRuntime(unpack_returned_tuples=True); L.execute(STUB)
+    L=LuaRuntime(unpack_returned_tuples=True); L.execute(STUB); L.globals().SOLVE=lambda o,k: (lambda r: None if not r else r[0] if k==1 else 900-r[3])(solve(o,{}))
     L.execute(ITEMS)
     if db: L.execute(db)
     L.execute(pre)
@@ -361,10 +364,10 @@ def t_ab():
     L.execute('pois[1610]=nil pois[1613]=39 tick(1) pois[1613]=nil pois[1610]=38 tick(1)'); has(L,'Stables defended by Alliance','said')
     L.execute('pois[1610]=nil pois[1613]=39 tick(20) pois[1613]=nil pois[1612]=37 tick(1)'); has(L,'Stables | 1:0')
     L.execute('fire("PVP_MATCH_COMPLETE") tick(1)'); hasnt(L,'1:0')
-BTN='(function() local t={} for _,f in ipairs(all) do if f.attr.type=="macro" then local v,p=f.shown,f.parent while p do v=v and p.shown p=p.parent end if v then t[#t+1]=f end end end return t end)()'
+BTN='(function() local t={} for _,f in ipairs(all) do if f.attr.type=="macro" and f.parent~=UIParent then local v,p=f.shown,f.parent while p do v=v and p.shown p=p.parent end if v then t[#t+1]=f end end end return t end)()'
 def t_calls():
     L=boot(); L.execute(AB); b=list(L.eval(BTN).values()); assert len(b)==5*4+4,len(b)
-    m=[x.attr.macrotext for x in b]; assert m[0]=='/i Incoming at Stables!' and '/i Farm is safe.' in m and all(x.startswith('/i ') and len(x)<=255 for x in m),m
+    m=[x.attr.macrotext for x in b]; assert m[0]=='/i EasyPvP: Incoming at Stables!' and '/i EasyPvP: Farm is safe.' in m and all(x.startswith('/i EasyPvP: ') and len(x)<=255 for x in m),m
     # a whole match in combat: the stub errors on anything the game would block
     L.execute('combat=true pois[1609]=nil pois[1612]=37 tick(20) pois[1612]=nil pois[1610]=38 pois[1615]=nil pois[1618]=29 tick(3)'); has(L,'Blacksmith | 0:5')
     L.execute('SlashCmdList.EASYPVP("config") NS.db.calls=false NS.ApplyVisibility() tick(1)'); assert len(list(L.eval(BTN).values()))==24
@@ -382,10 +385,10 @@ def t_warn():
     take=' pois[1609]=nil pois[1612]=37 '; back=' pois[1612]=nil pois[1610]=38 '
     # not the leader, then the leader: only changes, by itself, in combat too
     L=boot(); L.execute('locked=false '+AB+take+'tick(9)'); assert n()==0 and not shift()
-    L.execute('leader=true tick(9)'); assert n()==0 and '/rw Incoming at Farm!' in shift(); hasnt(L,'Raid warning'); check_layout(L)
-    L.execute('combat=true'+back+'tick(1)'); assert last()=='RAID_WARNING Stables captured by Alliance',last()
-    L.execute('pois[1610]=nil pois[1613]=39 tick(6)'); assert n()==2 and re.fullmatch('RAID_WARNING Stables assaulted by Horde - captured in (1:01|1:00|0:59|0:58)',last()),last()
-    L.execute('pois[1613]=nil pois[1610]=38 pois[1615]=nil pois[1618]=29 tick(6)'); assert n()==3 and last().startswith('RAID_WARNING Stables defended by Alliance. Blacksmith assaulted by Horde - captured in '),last()
+    L.execute('leader=true tick(9)'); assert n()==0 and '/rw EasyPvP: Incoming at Farm!' in shift(); hasnt(L,'Raid warning'); check_layout(L)
+    L.execute('combat=true'+back+'tick(1)'); assert last()=='RAID_WARNING EasyPvP: Stables captured by Alliance',last()
+    L.execute('pois[1610]=nil pois[1613]=39 tick(6)'); assert n()==2 and re.fullmatch('RAID_WARNING EasyPvP: Stables assaulted by Horde - captured in (1:01|1:00|0:59|0:58)',last()),last()
+    L.execute('pois[1613]=nil pois[1610]=38 pois[1615]=nil pois[1618]=29 tick(6)'); assert n()==3 and last().startswith('RAID_WARNING EasyPvP: Stables defended by Alliance. Blacksmith assaulted by Horde - captured in '),last()
     # two changes close together: the second waits, and nothing is said twice
     L.execute('pois[1631]=nil pois[1632]=32 tick(0.5) pois[1610]=nil pois[1613]=39 tick(1)'); assert n()==4; L.execute('tick(9)'); assert n()==5 and 'Farm' not in last() and 'Stables' in last(),last()
     # turned off, on again without a flood, match over
@@ -402,11 +405,28 @@ def t_warn():
     L.execute('UnitIsGroupLeader=function() return true end C_ChatInfo=nil pois[1610]=nil pois[1613]=39 tick(5)')
     # flags, and a crowd of points at once
     L=boot(); L.execute('leader=true wid[1891]={state=1,text="0/3"} wid[1892]={state=1,text="0/3"} world={inside=true,id=489} fire("PLAYER_ENTERING_WORLD",false,false) tick(5)'); assert n()==0
-    L.execute('wid[1892].state=2 tick(5)'); assert last()=='RAID_WARNING Horde has the Alliance flag'; L.execute('wid[1892].state=1 tick(5)'); assert last()=='RAID_WARNING Horde no longer has the Alliance flag' and n()==2
-    L=boot(); L.execute('leader=true di(false,false,0,0) world={inside=true,id=2997} pois={[8768]=33} fire("PLAYER_ENTERING_WORLD",false,false) tick(5) di(true,false,0,0) tick(5)'); assert last()=='RAID_WARNING Alliance has the flag',last()
+    L.execute('wid[1892].state=2 tick(5)'); assert last()=='RAID_WARNING EasyPvP: Horde has the Alliance flag'; L.execute('wid[1892].state=1 tick(5)'); assert last()=='RAID_WARNING EasyPvP: Horde no longer has the Alliance flag' and n()==2
+    L=boot(); L.execute('leader=true di(false,false,0,0) world={inside=true,id=2997} pois={[8768]=33} fire("PLAYER_ENTERING_WORLD",false,false) tick(5) di(true,false,0,0) tick(5)'); assert last()=='RAID_WARNING EasyPvP: Alliance has the flag',last()
     L=boot(); L.execute('leader=true world={inside=true,id=30} for _,p in ipairs(NS.BGS[30].points) do pois[p[3]]=p[2]=="tower" and 11 or p[2]=="mine" and 3 or 15 end fire("PLAYER_ENTERING_WORLD",false,false) tick(4) for _,p in ipairs(NS.BGS[30].points) do pois[p[3]]=p[2]=="tower" and 12 or p[2]=="mine" and 3 or 14 end tick(9)'); assert n()==1 and 150<len(last())<=255+13,last()
     # nothing goes out in test mode
     L=boot(); L.execute('leader=true SlashCmdList.EASYPVP("test") tick(9)'); assert n()==0
+def t_share():
+    btn=lambda L: [o for o in L.globals().all.values() if o.lab and o.lab.text=='Share in battleground chat']
+    def state(L): p,b=[next((o for o in btn(L) if bool(o.protected)==k),None) for k in (False,True)]; return p,b,visible(p),b is not None and visible(b)
+    L=boot(); L.execute('SlashCmdList.EASYPVP("config") tick(1)'); p,b,pv,bv=state(L); assert pv and not bv; check_layout(L); p.s.OnClick(p); has(L,'you can share EasyPvP while you are in a battleground','said')
+    assert not L.globals().EasyPvPPanel.protected                                                # the window itself stays free in combat
+    L.execute(AB); p,b,pv,bv=state(L); assert bv and not pv; assert solve(b,{})==solve(p,{}); check_layout(L)
+    m=b.attr.macrotext; assert m.startswith('/i EasyPvP: ') and 'CurseForge' in m and len(m)<=255,len(m)
+    L.execute('EasyPvPPanel:ClearAllPoints() EasyPvPPanel:SetPoint("CENTER",50,-30) tick(1)'); assert solve(b,{})==solve(p,{})      # follows the window
+    # combat: out of the way, and the window opens, closes and changes pages as always
+    L.execute('fire("PLAYER_REGEN_DISABLED") combat=true tick(1)'); p,b,pv,bv=state(L); assert pv and not bv; p.s.OnClick(p); has(L,'when combat ends','said')
+    L.execute('NS.TogglePanel() tick(1) NS.TogglePanel("Settings") tick(1) NS.TogglePanel("Weekly") tick(1) NS.TogglePanel("Settings") tick(1) combat=false tick(1)'); assert state(L)[3]
+    # clicked: once a minute
+    b.s.PostClick(b); L.execute('tick(1)'); assert state(L)[2] and not state(L)[3]; p.s.OnClick(p); has(L,'just shared','said'); L.execute('tick(60)'); assert state(L)[3]
+    # gone with the page, the window and the battleground
+    L.execute('NS.TogglePanel("Weekly") tick(1)'); assert not state(L)[3]; L.execute('NS.TogglePanel("Settings") tick(1)'); assert state(L)[3]; L.execute('NS.TogglePanel()'); assert not state(L)[3]
+    L.execute('NS.TogglePanel("Settings") tick(1) world={inside=false} fire("PLAYER_ENTERING_WORLD",false,false) tick(1)'); assert not state(L)[3]
+    L.execute('NS.ToggleTest() tick(1)'); assert not state(L)[3]
 def t_gear():
     L=boot(); L.execute(AB+' combat=true EasyPvPStatusSettings.s.OnEnter(EasyPvPStatusSettings) EasyPvPStatusSettings.s.OnClick(EasyPvPStatusSettings) tick(1)'); assert L.eval('EasyPvPPanel.shown'); has(L,'announce objectives as raid warnings'); check_layout(L)
     L.execute('EasyPvPStatusSettings.s.OnClick(EasyPvPStatusSettings)'); assert not L.eval('EasyPvPPanel.shown')
@@ -450,7 +470,7 @@ def t_cmds():
     L=boot(); L.execute('for _,c in ipairs{"","","test","status","test","config","options","help","history","minimap","minimap"} do SlashCmdList.EASYPVP(c) tick(1) end')
     L.execute('SlashCmdList.EASYPVP("test") tick(1)'); has(L,'Arathi Basin  (test) | 900 | 760'); has(L,'to win'); has(L,'Lumber Mill | 0:3')
     b=list(L.eval(BTN).values()); assert all(x.attr.macrotext is None for x in b)                 # nothing is said outside battlegrounds
-    L.globals().B=b[0]; L.execute('B.s.PostClick(B) B.s.OnEnter(B) B.s.OnLeave(B) tick(1)'); has(L,'this says: Incoming at Stables!','said')
+    L.globals().B=b[0]; L.execute('B.s.PostClick(B) B.s.OnEnter(B) B.s.OnLeave(B) tick(1)'); has(L,'this says: EasyPvP: Incoming at Stables!','said')
     L.execute('NS.db.repsInBG=true tick(1)'); has(L,'Scout | 300 / 900'); check_layout(L); L.execute('NS.db.calls=false tick(1)'); check_layout(L); L.execute('NS.db.calls=true')
     L.execute('SlashCmdList.EASYPVP("test") tick(2)'); assert not L.eval('EasyPvPStatus.shown')
     L.execute('EasyPvPPanel:Hide() EasyPvPMinimapButton.s.OnClick(nil,"RightButton") EasyPvPMinimapButton.s.OnEnter(EasyPvPMinimapButton)'); has(L,'Battleground box'); check_layout(L)

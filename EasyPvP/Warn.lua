@@ -3,7 +3,7 @@
 -- The game can refuse chat from addons while a match is running. When it says it does, one try per version of the game
 -- settles whether that is so; after a refusal nothing more is sent while chat is locked.
 local _, NS = ...
-local MAX = 250             -- letters in one chat message, with a little to spare
+local MAX = 250 - #NS.SAYS   -- letters in one chat message, with a little to spare
 local EVERY = 3             -- least seconds between two warnings; changes in between go out together
 local OTHER = { Alliance = "Horde", Horde = "Alliance" }
 
@@ -65,7 +65,7 @@ local function Send(text)
     local build = NS.Str((select(2, NS.safe(GetBuildInfo)))) or "?"
     if locked and NS.db.chatRefused == build then return false end
     sending, refused = true, false
-    local ok = C_ChatInfo and C_ChatInfo.SendChatMessage and pcall(C_ChatInfo.SendChatMessage, text, "RAID_WARNING")
+    local ok = C_ChatInfo and C_ChatInfo.SendChatMessage and pcall(C_ChatInfo.SendChatMessage, NS.SAYS .. text, "RAID_WARNING")
     sending = false
     if ok and not refused then return true end
     if locked then NS.db.chatRefused = build end

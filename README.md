@@ -22,7 +22,7 @@ capture timers, a win predictor and team calls.
   when you enter and leave a battleground (can be turned off).
 - **Reputation:** your standing with each battleground faction, and about how many matches and hours until Exalted.
 - **History:** result, length, Rank Points, reputation, Honor and kills of every match, with your last seven days on top.
-- **Settings:** turn parts on or off, lock the battleground box, or show a test box to place it.
+- **Settings:** turn parts on or off, share the addon in battleground chat, lock the battleground box, or show a test box to place it.
 
 ## The battleground box
 Appears only inside battlegrounds.
@@ -33,6 +33,7 @@ Appears only inside battlegrounds.
 - **Team calls:** one click tells your team Inc, Inc 3+, Help or Safe for a base, or where the flag is.
 - **Raid leader:** assaults, captures, defenses and flag changes are announced as raid warnings by themselves (can be
   turned off in Settings). Shift-click a team call to send it as a raid warning.
+- Everything said to other players starts with "EasyPvP:".
 - The gear in the corner opens Settings.
 
 ## Commands

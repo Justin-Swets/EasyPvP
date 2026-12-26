@@ -40,6 +40,7 @@ Everything about your PvP in one window: rank, weekly quests, battleground reput
 - **Flags:** who is carrying them, and about when they are back, in Warsong Gulch and Darkspear Islands.
 - **Win predictor** for Arathi Basin and Darkspear Islands: who wins, when, the final score and how many bases you need. Captures in progress are counted in.
 - **Team calls:** one click tells your team about a base (Inc, Inc 3+, Help, Safe) or the flag. Works in combat.
+- Messages start with "EasyPvP:", so your team knows where they come from. A button in Settings tells battleground chat about the addon.
 - **Raid leader warnings:** assaults, captures, defenses and flag changes are announced as raid warnings by themselves. Turn it off in Settings if you prefer. Shift-click a team call to send it as a raid warning, even in combat.
 
 ## Commands

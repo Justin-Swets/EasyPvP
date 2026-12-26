@@ -1,5 +1,10 @@
 # EasyPvP
 
+## v2.7.0
+
+- Raid warnings and team calls start with "EasyPvP:", so your team sees where they come from.
+- New button in Settings: Share in battleground chat, to tell your team about the addon.
+
 ## v2.6.0
 
 - New Gear tab: pick your PvP gear once, then put it on and switch back with one click. Also with Shift-click on the minimap button, or /epvp swap in a macro.

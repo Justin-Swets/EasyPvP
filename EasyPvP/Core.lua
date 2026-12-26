@@ -30,6 +30,7 @@ NS.THEME = {
 }
 NS.SIDE_TEXT = { Alliance = "|cff5599ffAlliance|r", Horde = "|cffff4444Horde|r" }
 
+NS.SAYS = "EasyPvP: "      -- in front of everything said to other players
 NS.ICON = "Interface\\AddOns\\EasyPvP\\Media\\EasyPvPIcon"
 
 local function CopyDefaults(dst, src)
