@@ -1,5 +1,9 @@
 # EasyPvP
 
+## v2.7.2
+
+- The Weekly tab now shows week 9: Kill 200 players in Alterac Valley, for 1,000 Rank Points.
+
 ## v2.7.1
 
 - Fixed: the history could show far too many kills for a match, such as 549 in Warsong Gulch. Honor is protected from the same mistake. Matches already saved with an impossible number show "-" for kills.

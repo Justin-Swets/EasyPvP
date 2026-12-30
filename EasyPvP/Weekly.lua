@@ -8,8 +8,8 @@ local RANK_POINTS, HONOR = 3468, 1792     -- currencies
 local DAY = 86400
 NS.WEEKLY_LEVEL = 60
 
--- What each asks for, the battleground it is in, and its Rank Points. The last two were not announced when this was
--- written; whatever the game says about a quest is used before this list.
+-- What each asks for, the battleground it is in, and its Rank Points. The last one has not been announced yet.
+-- Rank Points the game reports for a quest are used before this list, and so is its text where the list has none.
 local WEEKS = {
     { "Win 10 duels", nil, 500 },
     { "Complete 3 Warsong Gulch battles", "Warsong Gulch", 500 },
@@ -19,7 +19,7 @@ local WEEKS = {
     { "Complete 3 Darkspear Islands battles", "Darkspear Islands", 750 },
     { "Kill 25 enemies in Darkspear Islands", "Darkspear Islands", 750 },
     { "Kill 25 players in the Gurubashi Arena", nil, 1000 },
-    { nil, "Alterac Valley" },
+    { "Kill 200 players in Alterac Valley", "Alterac Valley", 1000 },
     { nil },
 }
 
