@@ -84,6 +84,10 @@ end
 
 local function Plural(n, one, many) return ("%s %s"):format(NS.Comma(n), n == 1 and one or many) end
 local function Gained(n) return n and n > 0 and L.Paint("green", ("+%s this session"):format(NS.Comma(n))) or "" end
+local function SessionText()
+    local s = NS.Session()
+    return "This session: " .. L.Paint("green", ("+%s RP, +%s Honor"):format(NS.Comma(s.rank), NS.Comma(s.honor)))
+end
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Rank
@@ -131,6 +135,7 @@ end
 function draw.Rank()
     local r, tiles, lines = NS.ReadRank(), rank.tiles, rank.lines
     DrawMarks()
+    rank.gained:SetText(SessionText())
     local week = NS.ReadWeeklies()
     lines[4]:Set("Field of Honor weeklies", week.todo == 0 and L.Paint("green", "all done for now")
         or ("%d to do, worth %s Rank Points"):format(week.todo, NS.Comma(week.points)))
@@ -138,7 +143,6 @@ function draw.Rank()
     if not r then
         rank.title:SetText("Rank not available yet")
         rank.points:SetText("Waiting for the game")
-        rank.gained:SetText("")
         rank.bar:Set(0)
         for i = 1, 4 do tiles[i]:Set("-") end
         for i = 1, 3 do lines[i]:Set("") end
@@ -148,7 +152,6 @@ function draw.Rank()
     rank.title:SetText(top and "Highest rank reached" or ("Next: %s, Rank %d"):format(NS.RankTitle(r.rank + 1), r.rank + 1))
     rank.bar:Set(top and 1 or r.points / r.need)
     rank.points:SetText(r.max and "" or ("%s / %s Rank Points"):format(NS.Comma(r.points), NS.Comma(r.need)))
-    rank.gained:SetText(Gained(r.gained))
 
     if not r.capTotal then tiles[3]:Set("-")
     elseif r.capped then tiles[3]:Set("Reached", "rank " .. r.capRank, "amber")

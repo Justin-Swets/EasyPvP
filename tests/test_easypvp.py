@@ -346,7 +346,7 @@ def t_world():
     L=boot(); assert L.eval('EasyPvPStatus.shown') is False and L.eval('EasyPvPPanel.shown') is False
     L.execute('EasyPvPMinimapButton.s.OnClick(nil,"LeftButton")'); assert L.eval('EasyPvPPanel.shown') and not L.eval('EasyPvPStatus.shown')
     has(L,'Scout  Rank 1'); has(L,'Next: Grunt, Rank 2'); has(L,'300 / 900 Rank Points'); has(L,'1,650'); has(L,'to go, rank 3'); has(L,'Honor  1,000 / 25,000'); check_layout(L)
-    L.execute('prog.renownReputationEarned=400 reps[889].currentStanding=12250 fire("UPDATE_FACTION") tick(2)'); has(L,'400 / 900 Rank Points'); has(L,'+100 this session')
+    L.execute('prog.renownReputationEarned=400 reps[889].currentStanding=12250 fire("UPDATE_FACTION") tick(2)'); has(L,'400 / 900 Rank Points'); has(L,'This session: +100 RP, +0 Honor')
     L.execute('NS.TogglePanel("Reputation")'); has(L,'Warsong Gulch'); has(L,'3,250 / 12,000'); has(L,'+250 this session   Honored'); has(L,'Arathi Basin | Exalted'); has(L,'Not met yet'); hasnt(L,'/ 900'); check_layout(L)
     L.execute('NS.TogglePanel("Rank") prog.renownLevel=3 prog.renownReputationEarned=0 prog.renownLevelThreshold=1200 tick(2)'); has(L,'Reached')
     L.execute('prog.renownLevel=0 prog.renownReputationEarned=5 prog.renownLevelThreshold=750 tick(2)'); has(L,'Civilian'); has(L,'5 / 750')
@@ -529,6 +529,12 @@ def t_counters():
     # wrong numbers already saved are dropped, right ones stay
     L=boot('EasyPvPDB={history={["Me-Realm"]={{bg="Warsong Gulch",t=1000000,len=1069,res="win",kills=549,honor=595},{bg="Alterac Valley",t=1000000,len=2400,res="win",kills=190},{bg="Warsong Gulch",t=1000000,len=1759,res="win",kills=81}}}}')
     assert [L.eval(f'NS.History()[{i}].kills') for i in (1,2,3)]==[None,190,81] and L.eval('NS.History()[1].honor')==595; L.execute('NS.TogglePanel("History") tick(1)'); has(L,'+595 | -'); check_layout(L)
+def t_session():
+    L=boot(); tip=lambda: (L.execute('NS.TogglePanel("Rank") tick(3)'), None)[1]
+    tip(); has(L,'This session: +0 RP, +0 Honor')
+    L.execute('tick(10) honor=honor+300 prog.renownReputationEarned=prog.renownReputationEarned+100 tick(3) honor=honor-250 tick(3) honor=honor+50 tick(3) NS.Draw.Rank()'); has(L,'This session: +100 RP, +350 Honor'); check_layout(L)
+    L.execute('H=honor honor=0 tick(3) honor=H tick(3) fire("PLAYER_ENTERING_WORLD",false,true) tick(3) NS.Draw.Rank()'); has(L,'This session: +100 RP, +350 Honor')   # a gap and a /reload
+    L.execute('fire("PLAYER_ENTERING_WORLD",true,false) tick(3) NS.Draw.Rank()'); has(L,'This session: +0 RP, +0 Honor')                                             # a new login
 def t_weekly():
     L=boot(None,'prog.weekNumber=3'); assert L.eval('asked[96912] and asked[96921]')           # week 4 is out
     L.execute('NS.TogglePanel("Weekly") tick(1)'); has(L,'Do next: Week 1'); has(L,'Pick it up from Wizzik'); has(L,'Field of Honor | Rank Points'); has(L,'Week 1 | Win 10 duels | +500 | Pick it up'); check_layout(L)

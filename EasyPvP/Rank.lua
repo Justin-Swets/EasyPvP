@@ -7,7 +7,7 @@ local Num, Str, Tbl, safe = NS.Num, NS.Str, NS.Tbl, NS.safe
 local RATES = { { win = 100, loss = 25 }, { win = 150, loss = 35 } }
 local MIN_MATCHES = 5    -- matches played before your own win rate is used
 
-local start = {}   -- first values seen this session: rank points under "rank", reputation under its faction ID
+local start = {}   -- first reputation seen this session, under its faction ID
 
 local function Gain(key, now)
     if not now then return 0 end
@@ -41,7 +41,6 @@ function NS.ReadRank()
     r.max = top > 0 and rank >= top
     local base = TotalFor(rank)
     r.total = base and base + points
-    r.gained = Gain("rank", r.total)
     local capRank = Num(info.currentWeekProgressiveMaxLevel) or 0
     local capTotal = capRank > 0 and TotalFor(capRank) or 0
     if capTotal > 0 and r.total then
@@ -103,7 +102,51 @@ function NS.ReadReps()
     return out
 end
 
+------------------------------------------------------------------------------------------------------------------------
+-- Rank Points and Honor gained since login. Saved, so a /reload keeps them.
+------------------------------------------------------------------------------------------------------------------------
+-- More than this between two looks was not earned: the game's number was not there yet, or came back after a gap
+local LEAP = { rank = 1500, honor = 3000 }
+local SETTLE = 10        -- seconds after loading in which a 0 may only mean the game has not sent the number
+local loaded             -- when this login or reload entered the world
+
+-- { rank = gained, honor = gained, last = { rank =, honor = } }. Honor spent does not count against what was earned.
+function NS.Session()
+    local key = NS.CharKey()
+    local s = NS.db.session[key] or { rank = 0, honor = 0, last = {} }
+    NS.db.session[key] = s
+    if not loaded then return s end
+    local r = NS.ReadRank()
+    local now = { rank = r and r.total, honor = (NS.ReadHonor()) }
+    local settling = GetTime() - loaded < SETTLE
+    for what, value in pairs(now) do
+        local last = s.last[what]
+        -- A 0 after something higher is a gap, such as right after a loading screen
+        if not (value == 0 and last and last > 0) then
+            local gain = last and value - last or 0
+            if gain > 0 and gain <= LEAP[what] and not (last == 0 and settling) then s[what] = s[what] + gain end
+            s.last[what] = value
+        end
+    end
+    return s
+end
+
 -- Note the starting values as soon as the game has them, so session gains count from login
-local function Baseline() NS.ReadRank() NS.ReadReps() end
-NS.On("PLAYER_ENTERING_WORLD", Baseline)
+local function Baseline() NS.Session() NS.ReadReps() end
+NS.On("PLAYER_ENTERING_WORLD", function(login, reload)
+    if login then NS.db.session[NS.CharKey()] = nil end
+    if login or reload or not loaded then loaded = GetTime() end
+    Baseline()
+end)
 NS.On("UPDATE_FACTION", Baseline)
+NS.On("CURRENCY_DISPLAY_UPDATE", Baseline)
+
+-- Also look now and then, so that gains can't pile up unseen
+local driver = CreateFrame("Frame")
+driver.t = 0
+driver:SetScript("OnUpdate", function(self, elapsed)
+    self.t = self.t + elapsed
+    if self.t < 2 then return end
+    self.t = 0
+    if loaded then NS.Session() end
+end)

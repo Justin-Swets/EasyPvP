@@ -1,5 +1,9 @@
 # EasyPvP
 
+## v2.8.0
+
+- The Overview tab and the minimap button tooltip show the Rank Points and Honor you have gained this session. Spending Honor doesn't lower it, and it survives a /reload.
+
 ## v2.7.2
 
 - The Weekly tab now shows week 9: Kill 200 players in Alterac Valley, for 1,000 Rank Points.

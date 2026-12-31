@@ -53,6 +53,8 @@ button:SetScript("OnEnter", function(self)
     local r = NS.ReadRank()
     local e = r and NS.MatchesNeeded(r)
     if e then GameTooltip:AddLine(("%s - battlegrounds to next rank: about %d"):format(r.title, e.matches), 1, 0.82, 0) end
+    local s = NS.Session()
+    GameTooltip:AddLine(("This session: +%s Rank Points, +%s Honor"):format(NS.Comma(s.rank), NS.Comma(s.honor)), 1, 0.82, 0)
     local week = NS.ReadWeeklies()
     if week.todo > 0 then GameTooltip:AddLine(("Field of Honor weeklies to do: %d"):format(week.todo), 1, 0.82, 0) end
     local bonus = NS.BonusWeeks(1)
