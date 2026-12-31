@@ -535,6 +535,35 @@ def t_session():
     L.execute('tick(10) honor=honor+300 prog.renownReputationEarned=prog.renownReputationEarned+100 tick(3) honor=honor-250 tick(3) honor=honor+50 tick(3) NS.Draw.Rank()'); has(L,'This session: +100 RP, +350 Honor'); check_layout(L)
     L.execute('H=honor honor=0 tick(3) honor=H tick(3) fire("PLAYER_ENTERING_WORLD",false,true) tick(3) NS.Draw.Rank()'); has(L,'This session: +100 RP, +350 Honor')   # a gap and a /reload
     L.execute('fire("PLAYER_ENTERING_WORLD",true,false) tick(3) NS.Draw.Rank()'); has(L,'This session: +0 RP, +0 Honor')                                             # a new login
+def t_journey():
+    L=boot(None,'prog.renownLevel=9')
+    L.execute('''
+      local set=NS.PVP_SETS.Horde.WARRIOR[1]
+      local slots={"HEAD","SHOULDER","CHEST","HAND","LEGS","FEET","WAIST","WRIST"}
+      local sta={12,9,14,8,13,7,6,5}
+      stats={}
+      for q=1,2 do for i,id in ipairs(set[q]) do
+        items[id]={name=(q==1 and "Blue " or "Epic ")..slots[i],slot="INVTYPE_"..slots[i],icon=1,class=4,sub=4,q=q+2,ilvl=60,req=60}
+        stats["|Hitem:"..id.."|h"]={ITEM_MOD_STAMINA_SHORT=sta[i]+(q-1)*5,RESISTANCE0_NAME=100*q}
+      end end
+      C_Item.GetItemStats=function(l) return stats[l] end
+      worn={} function GetInventoryItemLink(u,s) return worn[s] end
+      honor=7800 bag={[20558]=12,[20559]=4,[274895]=30}
+      NS.TogglePanel("Journey") tick(2)''')
+    has(L,'Blue CHEST'); has(L,'+14 Stamina. Need 1,550 Honor, 11 marks'); has(L,'4 wins cover the marks')
+    has(L,'Darkspear marks are full'); check_layout(L)
+    scroll=lambda d: L.execute('for _,o in ipairs(all) do if o==NS.Pages.Journey then o.s.OnMouseWheel(o,%d) end end' % d)
+    seen=''
+    for _ in range(6): seen+=text(L); check_layout(L); scroll(-1)
+    assert 'Ready to buy, delays your goal' in seen and 'After the blue piece' in seen and 'Rank 13' in seen, seen
+    for _ in range(9): scroll(1)
+    L.execute('honor=20000 bag[20559]=15 tick(2)'); has(L,'Go buy it'); has(L,'Lady Palanseer'); check_layout(L)
+    # wearing something better leaves the piece out; another stat lost is said
+    L.execute('worn[5]="mine" stats.mine={ITEM_MOD_STAMINA_SHORT=30} worn[7]="legs" stats.legs={ITEM_MOD_STRENGTH_SHORT=9} tick(2)')
+    hasnt(L,'Blue CHEST'); has(L,'lowers other stats'); has(L,'Blue LEGS'); check_layout(L)
+    L.execute('level=40 tick(2)'); has(L,'Nothing to work toward yet'); check_layout(L)
+    L.execute('level=60 stats={} tick(2)'); has(L,'Loading...'); check_layout(L)
+    C={}; p=solve(L.globals().EasyPvPPanel,C); t=solve(L.globals().EasyPvPPanelTab9,C); assert t[2]<=p[2],('tabs',t[2],p[2])
 def t_weekly():
     L=boot(None,'prog.weekNumber=3'); assert L.eval('asked[96912] and asked[96921]')           # week 4 is out
     L.execute('NS.TogglePanel("Weekly") tick(1)'); has(L,'Do next: Week 1'); has(L,'Pick it up from Wizzik'); has(L,'Field of Honor | Rank Points'); has(L,'Week 1 | Win 10 duels | +500 | Pick it up'); check_layout(L)
@@ -587,9 +616,9 @@ def t_road():
     L.execute('function GetNumBattlegroundTypes() return 2 end C_PvP={GetBattlegroundInfo=function(i) return {isHoliday=i==2,battlegroundID=i==2 and 3 or 2} end} tick(1)'); assert L.eval('NS.BonusWeeks(1)[1].bg')=='Arathi Basin'
     L.execute('C_PvP.GetBattlegroundInfo=function() return {isHoliday=SECRET,battlegroundID=SECRET} end tick(1)'); assert L.eval('NS.BonusWeeks(1)[1].bg')=='Warsong Gulch'
     L.execute('C_DateAndTime.GetSecondsUntilWeeklyReset=function() return SECRET end side=nil tick(1)'); has(L,'Not available yet'); check_layout(L); L.execute('EasyPvPMinimapButton.s.OnEnter(EasyPvPMinimapButton) prog=nil tick(1)'); check_layout(L); has(L,'24,750')
-    tabs=[L.globals()[f'EasyPvPPanelTab{i}'].lab.text for i in range(1,9)]; assert tabs==['Overview','Weekly','Road to 14','Rewards','Gear','Reputation','History','Settings'],tabs
+    tabs=[L.globals()[f'EasyPvPPanelTab{i}'].lab.text for i in range(1,10)]; assert tabs==['Overview','Weekly','Journey','Road to 14','Rewards','Gear','Reputation','History','Settings'],tabs
     for i,p in enumerate(('Rank','Weekly','Road to 14','Rewards','Gear','Reputation','History','Settings'),1): L.execute(f'EasyPvPPanelTab{i}.s.OnClick()'); assert [k for k,v in L.eval('NS.Pages').items() if v.shown]==[p]
-    C={}; p=solve(L.globals().EasyPvPPanel,C); assert solve(L.globals().EasyPvPPanelTab8,C)[2]<=p[2]          # all the tabs fit under the window
+    C={}; p=solve(L.globals().EasyPvPPanel,C); assert solve(L.globals().EasyPvPPanelTab9,C)[2]<=p[2]          # all the tabs fit under the window
 MARKITEMS="for id,icon in pairs({[20558]=134420,[20559]=133282,[20560]=133308,[274895]=237427}) do items[id]={name='Mark',icon=icon,q=1} end "
 def t_marks():
     ids={r['ID']:r for r in csv.DictReader(open(f'{DB}/ItemSparse.csv',encoding='utf8'))}

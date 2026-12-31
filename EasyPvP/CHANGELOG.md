@@ -1,5 +1,9 @@
 # EasyPvP
 
+## v3.0.0
+
+- New Journey tab: the PvP armor to get next, biggest Stamina upgrade first, what it still costs and which battleground to run for it.
+
 ## v2.8.0
 
 - The Overview tab and the minimap button tooltip show the Rank Points and Honor you have gained this session. Spending Honor doesn't lower it, and it survives a /reload.

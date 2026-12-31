@@ -1,8 +1,8 @@
--- The panel behind the minimap button. Its pages: Rank (the tab says Overview), Weekly, Road to 14 (Road.lua), Rewards
--- (Rewards.lua), Gear (Gear.lua), Reputation, History and Settings (Options.lua).
+-- The panel behind the minimap button. Its pages: Rank (the tab says Overview), Weekly, Journey (Journey.lua), Road to
+-- 14 (Road.lua), Rewards (Rewards.lua), Gear (Gear.lua), Reputation, History and Settings (Options.lua).
 local _, NS = ...
 local L = NS.Look
-local W, H, PAD = 640, 484, 14
+local W, H, PAD = 680, 484, 14
 local TOP = 64                  -- room for the title bar and the emblem
 local IN = W - PAD * 2          -- width inside the margins
 local TILE = (IN - 18) / 4      -- four tiles with gaps of 6
@@ -54,7 +54,7 @@ local function ShowPage(name)
 end
 
 -- In the order you need them: where you stand, what to do now, where that leads, what it buys and what you wear, and then to look back
-local TABS = { "Rank", "Weekly", "Road to 14", "Rewards", "Gear", "Reputation", "History", "Settings" }
+local TABS = { "Rank", "Weekly", "Journey", "Road to 14", "Rewards", "Gear", "Reputation", "History", "Settings" }
 local LABELS = { Rank = "Overview" }
 for i, name in ipairs(TABS) do
     local page = CreateFrame("Frame", nil, panel)

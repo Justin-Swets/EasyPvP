@@ -477,3 +477,7 @@ function NS.Draw.Rewards()
     local v = side and VENDORS[view][side]
     if v then foot[3]:SetText(L.Paint("gold", v[1]) .. ", " .. v[2]) end
 end
+
+-- For the Journey page
+NS.Rewards = { Info = Info, Cost = Cost, SLOTS = SLOTS, Sets = Sets, Owned = Owned, Purse = Purse,
+               Vendor = function(side) return ARMOR[side] end }
