@@ -13,6 +13,11 @@ Everything about your PvP in one window: rank, weekly quests, battleground reput
 - All ten Field of Honor quests: what each asks for, your progress, the Rank Points it pays and which one to do next.
 - Warns you when a quest's Rank Points won't fit under this week's cap.
 
+**Gear Journey**
+- Which PvP armor to get next for your class, with the biggest Stamina upgrade over what you wear first.
+- What your next piece still costs in Honor and marks, and which battleground to run for it.
+- Pieces waiting on a rank or level say so, and cheaper ones warn you when buying them would delay your goal.
+
 **Road to 14**
 - Every rank at a glance: what it unlocks, the points you still need, and how many wins, bonus wins or battlegrounds that takes at your win rate, after the weeklies you have left.
 - Your goal for this week, and when the next ranks are expected to open.
@@ -48,6 +53,7 @@ Everything about your PvP in one window: rank, weekly quests, battleground reput
 | Command | What it does |
 |---|---|
 | `/epvp` | Open or close the window |
+| `/epvp journey` | Which PvP armor to get next |
 | `/epvp road` | What every rank still takes, and the bonus battlegrounds |
 | `/epvp gear` | Pick your PvP gear |
 | `/epvp swap` | Put it on, or switch back |

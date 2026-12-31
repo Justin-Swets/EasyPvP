@@ -14,6 +14,8 @@ capture timers, a win predictor and team calls.
 - **Overview:** Rank Points to the next rank, about how many battlegrounds that takes, this week's cap, your record and
   the Marks of Honor in your bags.
 - **Weekly:** all ten Field of Honor quests, your progress, what each pays and which one to do next.
+- **Journey:** which PvP armor to get next, biggest Stamina upgrade first: what it still costs, what you have to reach
+  first and which battleground to run for it. Cheaper pieces say when buying them would delay your goal.
 - **Road to 14:** what every rank, by name, unlocks and still takes, in points, wins, bonus wins and battlegrounds; when the next
   ranks open; your goal this week; and the bonus battleground of this week and the next four.
 - **Rewards:** what rank, Honor, marks and reputation buy, with prices, requirements and the vendor's location. Shows
@@ -41,7 +43,7 @@ Appears only inside battlegrounds.
 | Command | What it does |
 |---|---|
 | `/epvp` | Open or close the window |
-| `/epvp road` / `weekly` / `rewards` / `gear` / `history` | Open that page |
+| `/epvp journey` / `road` / `weekly` / `rewards` / `gear` / `history` | Open that page |
 | `/epvp swap` | Put your PvP gear on, or switch back |
 | `/epvp config` | Settings |
 | `/epvp test` | A pretend battleground, to place the box |
