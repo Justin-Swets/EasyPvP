@@ -9,7 +9,8 @@ local KEEP     = 300       -- matches remembered per character
 local SETTLE   = 20        -- seconds after a match for its Rank Points to arrive
 local LEAVE    = 5         -- seconds after leaving for the last rewards to arrive
 local RESUME   = 3 * 3600  -- a match older than this can't still be running after a /reload
-local RECENT   = 20        -- matches the Exalted estimate looks back on...
+local PULL     = 4         -- matches' worth of your overall win rate mixed into that of one battleground, so luck counts less
+local RECENT   = 20        -- matches in one battleground the estimates look back on...
 local ENOUGH   = 3         -- ...and how few it needs
 -- More than this between two looks was not earned: the game's counter was not there yet, or came back after a gap
 local LEAP     = { kills = 40, honor = 3000, rep = 2000, rank = 1500 }
@@ -23,7 +24,8 @@ end
 NS.CharKey = CharKey
 
 -- This character's matches, oldest first:
--- { bg, t = when it began, len = seconds, res = "win"/"loss"/"draw" or nil if left early, rank, rep, honor, kills, partial }
+-- { bg, t = when it began, len = seconds, res = "win"/"loss"/"draw" or nil if left early, rank, rep, honor, kills, partial,
+-- full = your Honor was at its limit }
 function NS.History()
     local key = CharKey()
     NS.db.history[key] = NS.db.history[key] or {}
@@ -58,6 +60,8 @@ local seen = {}   -- the latest number read of each, since login
 local function Update()
     local e, r = cur.entry, NS.ReadRank()
     cur.last = cur.last or {}
+    local honor, max = NS.ReadHonor()
+    if honor and max and max > 0 and honor >= max then e.full = true end      -- no room for Honor: says nothing about its pay
     local now = {
         rank = r and r.total, rep = Standing(e.bg), honor = NS.ReadHonor(),
         kills = Num((safe(GetPVPSessionStats))),
@@ -172,6 +176,43 @@ function NS.ToExalted(bg, standing)
     if rep <= 0 then return nil, 0 end
     local matches = math.ceil((EXALTED - standing) / (rep / n))
     return { matches = matches, hours = matches * len / n / 3600, rep = rep / n }
+end
+
+-- How fast each battleground pays you, from your latest matches in it, best first:
+-- { honor = { { bg, rate = per hour, n = matches, bonus }, ... }, rank = { ... }, more = { [bg] = matches still needed } }
+-- Honor is what those matches paid. Rank Points are worked out from how often you win there, how long it takes and what it
+-- pays this week, since the bonus battleground changes weekly and matches at the cap pay less. Queues are not counted.
+function NS.Fastest()
+    local list, by = NS.History(), {}
+    for _, rep in ipairs(NS.REPS) do by[rep.bg] = { n = 0, wins = 0, len = 0, honor = 0, honorLen = 0, honorN = 0 } end
+    local wins, all = 0, 0
+    for i = #list, 1, -1 do
+        local e = list[i]
+        local b = by[e.bg]
+        if b and e.res and not e.partial and (e.len or 0) > 0 and b.n < RECENT then
+            b.n, b.len, all = b.n + 1, b.len + e.len, all + 1
+            if e.res == "win" then b.wins, wins = b.wins + 1, wins + 1 end
+            if e.honor and not e.full then b.honor, b.honorLen, b.honorN = b.honor + e.honor, b.honorLen + e.len, b.honorN + 1 end
+        end
+    end
+    local out = { honor = {}, rank = {}, more = {} }
+    for _, rep in ipairs(NS.REPS) do
+        local bg, b = rep.bg, by[rep.bg]
+        if b.n < ENOUGH then
+            out.more[bg] = ENOUGH - b.n
+        else
+            local win, loss, bonus = NS.RankPay(bg)
+            local share = (b.wins + PULL * wins / all) / (b.n + PULL)
+            if b.honorN >= ENOUGH then out.honor[#out.honor + 1] = { bg = bg, n = b.honorN, rate = b.honor / b.honorLen * 3600 } end
+            if win > 0 then
+                out.rank[#out.rank + 1] = { bg = bg, n = b.n, bonus = bonus, rate = (share * win + (1 - share) * loss) * b.n / b.len * 3600 }
+            end
+        end
+    end
+    local function Best(a, b) return a.rate > b.rate end
+    table.sort(out.honor, Best)
+    table.sort(out.rank, Best)
+    return out
 end
 
 -- The last seven days: { n, wins, losses, rank, honor, days = { { t =, rep = }, ... } }, today last

@@ -564,6 +564,32 @@ def t_journey():
     L.execute('level=40 tick(2)'); has(L,'Nothing to work toward yet'); check_layout(L)
     L.execute('level=60 stats={} tick(2)'); has(L,'Loading...'); check_layout(L)
     C={}; p=solve(L.globals().EasyPvPPanel,C); t=solve(L.globals().EasyPvPPanelTab9,C); assert t[2]<=p[2],('tabs',t[2],p[2])
+def t_fastest():
+    def hist(*g): return 'EasyPvPDB={history={["Me-Realm"]={'+','.join('{bg="%s",t=1000000,len=%d,res=%s,honor=%d,rank=%d%s}'%(b,l,'"%s"'%r if r else 'nil',h,k,x) for b,l,r,h,k,x in g)+'}}}'
+    W,A,D,V='Warsong Gulch','Arathi Basin','Darkspear Islands','Alterac Valley'
+    wk=lambda bg: 'GetNumBattlegroundTypes=function() return 1 end C_PvP={GetBattlegroundInfo=function() return {isHoliday=true,battlegroundID=%d} end} '%{W:2,A:3,D:1157}[bg]
+    get_=lambda L,k: [(e.bg,round(e.rate),e.n,bool(e.bonus)) for e in L.eval(f'NS.Fastest().{k}').values()]
+    L=boot(); L.execute('NS.TogglePanel("Rank") tick(1)'); assert text(L).count('Not known yet')==2; has(L,'Finish 3 matches'); check_layout(L)
+    # by hand: 4 wins of 10 min in Warsong, 4 losses of 15 min in Darkspear, half won over all: shares 6/8 and 2/8
+    g=[(W,600,'win',580,150,'')]*4+[(D,900,'loss',200,25,'')]*4+[(V,1800,'win',1500,0,'')]*3
+    L=boot(hist(*g),wk(W)); al=7/11; sw,sd=(4+4*al)/8,(4*al)/8
+    assert get_(L,'honor')==[(W,3480,4,False),(V,3000,3,False),(D,800,4,False)],get_(L,'honor')
+    assert get_(L,'rank')==[(W,round((sw*150+(1-sw)*35)*6),4,True),(D,round((sd*100+(1-sd)*25)*4),4,False)],get_(L,'rank')         # Alterac Valley pays none
+    L.execute('NS.TogglePanel("Rank") tick(1)'); has(L,'About 3,480 an hour'); has(L,'an hour, bonus this week'); check_layout(L)
+    # the bonus moves on: old matches keep their Honor, but not their bonus Rank Points
+    L=boot(hist(*g),wk(D)); assert get_(L,'rank')[0]==(W,round((sw*100+(1-sw)*25)*6),4,False)
+    even=[(W,900,'win',1,150,''),(W,900,'loss',1,35,'')]*3+[(D,960,'win',1,25,''),(D,960,'loss',1,0,'')]*3
+    assert [get_(boot(hist(*even),wk(b)),'rank')[0][0] for b in (W,D)]==[W,D]                                       # the bonus decides a close call, pay at the cap does not
+    # left early, joined late, Honor full, and only the latest 20 count
+    L=boot(hist(*([(A,600,'win',9000,100,'')]*5+[(A,600,'loss',100,25,'')]*20+[(A,600,None,5000,0,''),(A,600,'win',5000,100,',partial=true')]+[(D,600,'win',0,100,',full=true')]*3)),wk(W))
+    assert get_(L,'honor')==[(A,600,20,False)] and get_(L,'rank')[0][0]==D; assert L.eval('NS.Fastest().more["Warsong Gulch"]')==3 and L.eval('NS.Fastest().more["Arathi Basin"]') is None
+    L.execute('NS.TogglePanel("Rank") tick(1)'); has(L,'About 600 an hour, no other to compare yet'); check_layout(L)
+    for i in range(1,len(list(L.globals().all.values()))+1): L.execute(f'local o=all[{i}] if o.s.OnEnter and o.tmpl=="InsetFrameTemplate" then lines={{}} GameTooltip.AddLine=function(_,t) lines[#lines+1]=t end o.s.OnEnter(o) TIPS=(TIPS or "")..table.concat(lines,"|").."#" end')
+    t=L.eval('TIPS').split('#'); assert t[0]=='Honor an hour, for you|Arathi Basin: about 600, from 20 matches|Warsong Gulch: play 3 more matches to compare it|Alterac Valley: play 3 more matches to compare it',t; assert 'Alterac' not in t[1] and t[1].startswith('Rank Points an hour, for you|Darkspear'),t
+    # nothing to gain: at the Honor limit, the weekly cap, the top rank; a match at the limit is marked
+    L.execute('honor=25000 prog.renownLevel=3 prog.renownReputationEarned=0 tick(1)'); has(L,'Your Honor is full'); has(L,"You are at this week's cap"); check_layout(L); L.execute('prog.renownLevel=14 prog.renownLevelThreshold=0 tick(1)'); has(L,'You have the highest rank'); check_layout(L)
+    L.execute(play(0,0)); assert L.eval('NS.History()[#NS.History()].full') is True; L.execute('honor=100 '+play(0,0)); assert L.eval('NS.History()[#NS.History()].full') is None
+    L.execute('prog=nil side=nil honor=SECRET tick(1)'); check_layout(L)
 def t_weekly():
     L=boot(None,'prog.weekNumber=3'); assert L.eval('asked[96912] and asked[96921]')           # week 4 is out
     L.execute('NS.TogglePanel("Weekly") tick(1)'); has(L,'Do next: Week 1'); has(L,'Pick it up from Wizzik'); has(L,'Field of Honor | Rank Points'); has(L,'Week 1 | Win 10 duels | +500 | Pick it up'); check_layout(L)
@@ -617,7 +643,7 @@ def t_road():
     L.execute('C_PvP.GetBattlegroundInfo=function() return {isHoliday=SECRET,battlegroundID=SECRET} end tick(1)'); assert L.eval('NS.BonusWeeks(1)[1].bg')=='Warsong Gulch'
     L.execute('C_DateAndTime.GetSecondsUntilWeeklyReset=function() return SECRET end side=nil tick(1)'); has(L,'Not available yet'); check_layout(L); L.execute('EasyPvPMinimapButton.s.OnEnter(EasyPvPMinimapButton) prog=nil tick(1)'); check_layout(L); has(L,'24,750')
     tabs=[L.globals()[f'EasyPvPPanelTab{i}'].lab.text for i in range(1,10)]; assert tabs==['Overview','Weekly','Journey','Road to 14','Rewards','Gear','Reputation','History','Settings'],tabs
-    for i,p in enumerate(('Rank','Weekly','Road to 14','Rewards','Gear','Reputation','History','Settings'),1): L.execute(f'EasyPvPPanelTab{i}.s.OnClick()'); assert [k for k,v in L.eval('NS.Pages').items() if v.shown]==[p]
+    for i,p in enumerate(('Rank','Weekly','Journey','Road to 14','Rewards','Gear','Reputation','History','Settings'),1): L.execute(f'EasyPvPPanelTab{i}.s.OnClick()'); assert [k for k,v in L.eval('NS.Pages').items() if v.shown]==[p]
     C={}; p=solve(L.globals().EasyPvPPanel,C); assert solve(L.globals().EasyPvPPanelTab9,C)[2]<=p[2]          # all the tabs fit under the window
 MARKITEMS="for id,icon in pairs({[20558]=134420,[20559]=133282,[20560]=133308,[274895]=237427}) do items[id]={name='Mark',icon=icon,q=1} end "
 def t_marks():

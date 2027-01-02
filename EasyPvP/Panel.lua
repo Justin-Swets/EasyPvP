@@ -2,7 +2,7 @@
 -- 14 (Road.lua), Rewards (Rewards.lua), Gear (Gear.lua), Reputation, History and Settings (Options.lua).
 local _, NS = ...
 local L = NS.Look
-local W, H, PAD = 680, 484, 14
+local W, H, PAD = 680, 520, 14
 local TOP = 64                  -- room for the title bar and the emblem
 local IN = W - PAD * 2          -- width inside the margins
 local TILE = (IN - 18) / 4      -- four tiles with gaps of 6
@@ -116,9 +116,50 @@ for i, rep in ipairs(NS.REPS) do
     c.id = NS.MARKS[rep.bg]
     rank.marks[i] = c
 end
-rank.note = L.TextAt(rank, 11, "faint", "TOPLEFT", 4, -338)
-rank.note:SetText("Alterac Valley pays no Rank Points, so the match counts above leave it out.")
-rank.warn = L.TextAt(rank, 12, "amber", "TOPLEFT", 4, -356)
+L.Heading(rank, 4, -338, "Fastest for you")
+L.TextAt(rank, 11, "faint", "TOPRIGHT", -4, -339):SetText("From your latest matches, queues not counted")
+local function FastCard(x, label, key)
+    local c = L.Inset(rank, x, -354, (IN - 6) / 2, 48)
+    c.icon = L.Icon(c, 26, "LEFT", 9, 0)
+    c.label = L.TextAt(c, 11, "gold", "TOPRIGHT", -10, -8)
+    c.label:SetText(label)
+    c.title = L.TextAt(c, 13, "text", "TOPLEFT", 42, -7)
+    c.sub = L.TextAt(c, 11, "soft", "TOPLEFT", 42, -26)
+    c:EnableMouse(true)
+    c:SetScript("OnEnter", function(self)
+        local fast = NS.Fastest()
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(label .. " an hour, for you")
+        for _, e in ipairs(fast[key]) do
+            GameTooltip:AddLine(("%s: about %s, from %s%s"):format(e.bg, NS.Comma(e.rate), Plural(e.n, "match", "matches"),
+                e.bonus and ", bonus this week" or ""), 1, 1, 1)
+        end
+        for _, rep in ipairs(NS.REPS) do
+            local more = fast.more[rep.bg]
+            if more and (key ~= "rank" or NS.RankPay(rep.bg) > 0) then
+                GameTooltip:AddLine(("%s: play %s to compare it"):format(rep.bg, Plural(more, "more match", "more matches")), 0.64, 0.59, 0.52)
+            end
+        end
+        GameTooltip:Show()
+    end)
+    c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return c
+end
+local fastHonor, fastRank = FastCard(0, "Honor", "honor"), FastCard((IN - 6) / 2 + 6, "Rank Points", "rank")
+
+-- halt: why this can't be earned right now, if so
+local function DrawFast(c, list, halt)
+    local best, side = list[1], NS.PlayerSide()
+    L.SetIcon(c.icon, best and side and NS.BG_ICONS[best.bg][side])
+    c.title:SetText(best and best.bg or "Not known yet")
+    c.sub:SetText(halt or not best and "Finish 3 matches in the same battleground"
+        or ("About %s an hour%s"):format(NS.Comma(best.rate), not list[2] and ", no other to compare yet" or best.bonus and ", bonus this week" or ""))
+    c.sub:SetTextColor(L.C(halt and "amber" or "soft"))
+end
+
+rank.note = L.TextAt(rank, 11, "faint", "TOPLEFT", 4, -408)
+rank.note:SetText("Alterac Valley pays no Rank Points, so it only counts for Honor.")
+rank.warn = L.TextAt(rank, 12, "amber", "TOPLEFT", 4, -424)
 
 local function DrawMarks()
     local Item, banked = C_Item or {}, {}
@@ -135,6 +176,10 @@ end
 function draw.Rank()
     local r, tiles, lines = NS.ReadRank(), rank.tiles, rank.lines
     DrawMarks()
+    local fast = NS.Fastest()
+    local honor, most = NS.ReadHonor()
+    DrawFast(fastHonor, fast.honor, honor and most and most > 0 and honor >= most and "Your Honor is full, spend some first")
+    DrawFast(fastRank, fast.rank, r and (r.max and "You have the highest rank" or r.capped and "You are at this week's cap"))
     rank.gained:SetText(SessionText())
     local week = NS.ReadWeeklies()
     lines[4]:Set("Field of Honor weeklies", week.todo == 0 and L.Paint("green", "all done for now")

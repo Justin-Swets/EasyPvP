@@ -11,8 +11,8 @@ capture timers, a win predictor and team calls.
 3. Restart the game and enable it on the AddOns screen. Click the minimap button or type `/epvp`.
 
 ## The window
-- **Overview:** Rank Points to the next rank, about how many battlegrounds that takes, this week's cap, your record and
-  the Marks of Honor in your bags.
+- **Overview:** Rank Points to the next rank, about how many battlegrounds that takes, this week's cap, your record,
+  the Marks of Honor in your bags, and which battleground pays you the fastest Honor and Rank Points.
 - **Weekly:** all ten Field of Honor quests, your progress, what each pays and which one to do next.
 - **Journey:** which PvP armor to get next, biggest Stamina upgrade first: what it still costs, what you have to reach
   first and which battleground to run for it. Cheaper pieces say when buying them would delay your goal.

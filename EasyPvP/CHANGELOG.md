@@ -1,5 +1,9 @@
 # EasyPvP
 
+## v3.1.0
+
+- Overview: the battleground that pays you the fastest, for Honor and for Rank Points, from your own latest matches. Rank Points count this week's bonus battleground. Hover over it to compare them all.
+
 ## v3.0.0
 
 - New Journey tab: the PvP armor to get next, biggest Stamina upgrade first, what it still costs and which battleground to run for it.

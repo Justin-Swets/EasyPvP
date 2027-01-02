@@ -319,7 +319,7 @@ end)
 local foot = { L.TextAt(page, 11, "soft", "TOPLEFT", 4, -358), L.TextAt(page, 11, "soft", "TOPLEFT", 4, -373),
                L.TextAt(page, 11, "soft", "TOPLEFT", 4, -390) }
 local map = L.Button(page, "Mark on map", 100, 20)
-map:SetPoint("BOTTOMRIGHT", 0, 0)
+map:SetPoint("TOPRIGHT", 0, -386)
 map:SetScript("OnClick", function()
     local v = VENDORS[view][NS.PlayerSide()]
     if not v then return end

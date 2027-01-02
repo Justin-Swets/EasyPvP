@@ -45,6 +45,14 @@ function NS.BonusWeeks(count)
     return out
 end
 
+-- What a win and a loss pay in Rank Points this week in one battleground, and whether it is the bonus one
+function NS.RankPay(bg)
+    if bg == "Alterac Valley" then return 0, 0, false end
+    local weeks = NS.BonusWeeks(1)
+    if weeks and weeks[1].bg == bg then return BONUS_WIN, BONUS_LOSS, true end
+    return WIN, LOSS, false
+end
+
 -- Seconds until a rank opens: 0 when it is open, nil when unknown
 local function OpensIn(rank, r)
     if not r.capRank or rank <= r.capRank then return 0 end
