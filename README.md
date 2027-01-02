@@ -17,8 +17,8 @@ capture timers, a win predictor and team calls.
 - **Road to 14:** what every rank, by name, unlocks and still takes, in points, wins, bonus wins and battlegrounds; when the next
   ranks open; your goal this week; and the bonus battleground of this week and the next four.
 - **Rewards:** first your next upgrade: which PvP armor to get, biggest Stamina upgrade first, what it still costs, what you
-  have to reach first, which battleground to run for it, and when a cheaper piece would delay your goal. Then what rank, Honor, marks and reputation buy, with prices, requirements and the vendor's location. Shows
-  what you own, what you can afford and what a full set still costs.
+  have to reach first, which battleground to run for it, and when a cheaper piece would delay your goal. Then what rank,
+  Honor, marks and reputation buy, with the talent spec it suits, prices, requirements and the vendor's location. Shows what you own, what you can afford and what a full set still costs.
 - **Gear:** pick your PvP gear, then one click puts it on and another switches back to what you wore. Does it by itself
   when you enter and leave a battleground (can be turned off).
 - **Reputation:** your standing with each battleground faction, and about how many matches and hours until Exalted.

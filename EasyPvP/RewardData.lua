@@ -236,3 +236,59 @@ NS.REP_REWARDS = {
         },
     },
 }
+
+-- Who an armor set is for, in the order of the sets above, and who other gear is for. Worked out from the stats in the
+-- game's item table; the names of the specs are in Rewards.lua. Gear that isn't listed suits everyone.
+NS.SET_FOR = {
+    Alliance = { WARRIOR = { "physical" }, PALADIN = { "hybrid", "heal" }, HUNTER = { "physical" }, ROGUE = { "physical" }, PRIEST = { "heal", "spell" },
+                 SHAMAN = { "spell", "hybrid", "heal" }, MAGE = { "spell" }, WARLOCK = { "spell" }, DRUID = { "spell", "feral", "heal" } },
+    Horde    = { WARRIOR = { "physical" }, PALADIN = { "hybrid", "heal" }, HUNTER = { "physical" }, ROGUE = { "physical" }, PRIEST = { "spell", "heal" },
+                 SHAMAN = { "spell", "hybrid", "heal" }, MAGE = { "spell" }, WARLOCK = { "spell" }, DRUID = { "heal", "feral", "spell" } },
+}
+local GEAR_FOR = {      -- under the item number that comes first in its line above
+    heal = {
+        278468, 278157, 278469, 272686, 19530, 19526, 271945, 272097, 19312,
+    },
+    spell = {
+        278158, 272685, 19522, 22752, 19595, 19518, 22747, 20047, 20054, 20061, 20163, 20159, 20176, 19094,
+        19086, 19315, 19090, 19085,
+    },
+    caster = {
+        272850, 272856, 272857, 272603, 272681, 272683, 21565, 19570, 19566, 20046, 20044, 20069, 20070, 20171,
+        20195, 20220, 20214, 271903, 271917, 271913, 272061, 272072, 272068, 19098, 19102, 21563, 19096, 19101,
+    },
+    physical = {
+        272840, 272848, 272849, 272851, 272693, 272839, 272843, 272847, 272859, 272844, 272845, 272841, 272842, 272846,
+        272593, 272601, 272602, 272604, 272452, 272592, 272596, 272600, 272684, 272597, 272598, 272594, 272595, 272599,
+        19538, 19514, 19554, 19546, 19562, 22748, 22749, 22672, 19578, 19587, 19582, 19534, 19510, 19550,
+        19542, 19558, 22673, 22740, 22651, 20043, 20045, 20041, 20050, 20052, 20051, 20048, 20055, 20059,
+        20057, 20073, 20150, 20190, 20204, 20154, 20186, 20199, 20208, 20158, 20194, 20212, 20068, 271908,
+        271955, 271940, 272064, 272105, 272095, 19097, 19093, 19092, 19091, 19084, 19100, 19104, 19325, 19324,
+        19323, 19095, 19089, 19088, 19087, 19083, 19103, 19099,
+    },
+    hybrid = {
+        272858, 272682, 22753, 22676, 20042, 20049, 20058, 20056, 20177, 20181, 20184, 20203,
+    },
+    feral = {
+        22750, 22741, 20053, 20060, 20167, 20175,
+    },
+    tank = {
+        272838, 272591, 19321,
+    },
+    arcane = {
+        19308,
+    },
+    fire = {
+        19311,
+    },
+    frost = {
+        19310,
+    },
+    shadow = {
+        19309,
+    },
+}
+NS.ITEM_FOR = {}
+for kind, ids in pairs(GEAR_FOR) do
+    for _, id in ipairs(ids) do NS.ITEM_FOR[id] = kind end
+end

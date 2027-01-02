@@ -1,5 +1,9 @@
 # EasyPvP
 
+## v3.3.0
+
+- Rewards: see which talent spec the gear is for. Armor sets name their spec, the button next to them names the one it changes to, and weapons and reputation gear say which of your specs they suit, or who they are for if none does.
+
 ## v3.2.0
 
 - Seven tabs instead of nine. Settings is now the cog in the title bar; click it again to go back.

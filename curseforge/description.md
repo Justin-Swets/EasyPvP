@@ -26,6 +26,7 @@ Everything about your PvP in one window: rank, weekly quests, battleground reput
 - The bonus battleground (Call to Arms) of this week and the next four.
 
 **Rewards**
+- Which talent spec each armor set, weapon and reputation item is for.
 - Everything rank, Honor, marks and reputation buy: armor sets for your class, epic upgrades, rank 14 weapons and each battleground's reputation gear.
 - Prices and requirements at a glance, in red when you can't afford them yet and green when you qualify.
 - What a full set still costs, how many marks you're missing, and about how many battlegrounds that takes.

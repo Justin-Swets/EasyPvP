@@ -125,6 +125,28 @@ local function ForClass(e, level, class)
     return true
 end
 
+-- The specs each kind of gear suits, by class. A kind that suits none of your specs says who it is for instead.
+local EVERY = "all specs"
+local SPECS = {
+    WARRIOR = { physical = "Arms, Fury", tank = "Protection" },
+    PALADIN = { heal = "Holy", caster = "Holy", hybrid = "Retribution", physical = "Retribution", tank = "Protection" },
+    HUNTER  = { physical = EVERY },
+    ROGUE   = { physical = EVERY },
+    PRIEST  = { heal = "Discipline, Holy", spell = "Shadow", shadow = "Shadow", caster = EVERY },
+    SHAMAN  = { heal = "Restoration", spell = "Elemental", fire = "Elemental", caster = "Elemental, Restoration",
+                hybrid = "Enhancement", physical = "Enhancement" },
+    MAGE    = { spell = EVERY, caster = EVERY, arcane = "Arcane", fire = "Fire", frost = "Frost" },
+    WARLOCK = { spell = EVERY, caster = EVERY, fire = "Destruction", shadow = EVERY },
+    DRUID   = { heal = "Restoration", spell = "Balance", arcane = "Balance", caster = "Balance, Restoration",
+                feral = "Feral", physical = "Feral" },
+}
+local ROLES = { heal = "healers", spell = "spell damage", caster = "casters", physical = "physical damage", hybrid = "melee with spells",
+                feral = "Feral druids", tank = "tanks", arcane = "Arcane damage", fire = "Fire damage", frost = "Frost damage", shadow = "Shadow damage" }
+local function SpecsFor(kind, usable)
+    local mine = SPECS[PlayerClass()]
+    return kind and (usable and mine and mine[kind] or ROLES[kind])
+end
+
 ------------------------------------------------------------------------------------------------------------------------
 -- What vendors really ask
 ------------------------------------------------------------------------------------------------------------------------
@@ -212,6 +234,12 @@ end
 local function Sets(side) return NS.PVP_SETS[side][PlayerClass()] or {} end
 -- Which of your class's sets you chose, out of this many; the Journey page shows the same one
 local function Chosen(count) return ((Num(NS.db.armorSet[NS.CharKey()]) or 1) - 1) % count + 1 end
+-- The specs one of your class's sets is for
+local function SetSpecs(number)
+    local side = NS.PlayerSide()
+    local kinds = side and NS.SET_FOR[side][PlayerClass()]
+    return SpecsFor(kinds and kinds[number], true)
+end
 local function NextSet()
     local side = NS.PlayerSide()
     local count = side and #Sets(side) or 0
@@ -236,7 +264,8 @@ local function WeaponList(side, mine)
     local class, out = PlayerClass(), {}
     for _, id in ipairs(NS.PVP_WEAPONS[side]) do
         local e = Info(id)
-        if not mine or ForClass(e, 60, class) then out[#out + 1] = { info = e, cost = Cost(id), rank = 14, level = 60 } end
+        local fits = ForClass(e, 60, class)
+        if fits or not mine then out[#out + 1] = { info = e, cost = Cost(id), rank = 14, level = 60, specs = SpecsFor(NS.ITEM_FOR[id], fits) } end
     end
     return out
 end
@@ -247,8 +276,9 @@ local function RepList(bg, side, mine)
         local at = 2                                  -- the best version for your level, or else the lowest one
         while r[at + 3] and r[at + 1] > level do at = at + 3 end
         local e = Info(r[at])
-        if not mine or ForClass(e, r[at + 1], class) then
-            out[#out + 1] = { info = e, cost = Cost(r[at]), standing = r[1] + 1, level = r[at + 1] > 0 and r[at + 1] or nil, more = #r > 4 }
+        local fits = ForClass(e, r[at + 1], class)
+        if fits or not mine then
+            out[#out + 1] = { info = e, specs = SpecsFor(NS.ITEM_FOR[r[2]], fits), cost = Cost(r[at]), standing = r[1] + 1, level = r[at + 1] > 0 and r[at + 1] or nil, more = #r > 4 }
         end
     end
     return out
@@ -285,7 +315,7 @@ for i, v in ipairs(VIEWS) do
 end
 
 local title = L.TextAt(page, 12, "gold", "TOPLEFT", 4, -57)
-local nextSet = L.Button(page, "Next set", 90, 20)
+local nextSet = L.Button(page, "", 150, 20)
 nextSet:SetPoint("TOPRIGHT", 0, -51)
 nextSet:SetScript("OnClick", function() NextSet() NS.Draw.Rewards() end)
 local only = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
@@ -410,7 +440,7 @@ local function DrawRow(r, e, purse, rank, reaction, level)
     if i.kind and (i.class == 2 or i.class == 4 and i.subclass >= 1 and i.subclass <= 4 and i.slot ~= "INVTYPE_CLOAK") then sub[#sub + 1] = i.kind end
     if i.itemLevel and i.itemLevel > 1 and #sub > 0 then sub[#sub + 1] = "item level " .. i.itemLevel end
     if e.more then sub[#sub + 1] = "other levels too" end
-    r.sub:SetText(table.concat(sub, ", "))
+    r.sub:SetText(table.concat(sub, ", ") .. (e.specs and L.Paint("gold", "   For " .. e.specs) or ""))
     DrawCost(r, e.cost, purse)
     if e.have or Owned(i.id) then
         r.need:SetText(e.have and "You have the epic" or "You have it")
@@ -473,10 +503,10 @@ function NS.Draw.Rewards()
     end
 
     local sets = isSet and side and #Sets(side) or 0
-    if sets > 1 then nextSet:Show() else nextSet:Hide() end
+    if sets > 1 then nextSet:Show() nextSet:SetText("Show " .. SetSpecs(Chosen(sets) % sets + 1)) else nextSet:Hide() end
     if view == "weapons" or isRep then only:Show() else only:Hide() end
     only:SetChecked(mine)
-    local text = isSet and (view == "blue" and "Blue armor, no rank needed" or "Epic upgrades") .. (sets > 1 and (", set %d of %d"):format(Chosen(sets), sets) or "")
+    local text = isSet and (view == "blue" and "Blue armor" or "Epic armor") .. (sets > 0 and " for " .. SetSpecs(Chosen(sets)) or "") .. (sets > 1 and (", set %d of %d"):format(Chosen(sets), sets) or "")
         or view == "ranks" and "What each rank unlocks" or view == "weapons" and "Rank 14 weapons" or view .. " reputation"
     if count > ROWS then text = text .. L.Paint("faint", ("   %d-%d of %d, scroll for more"):format(offset + 1, offset + ROWS, count)) end
     title:SetText(text)
@@ -498,6 +528,6 @@ function NS.Draw.Rewards()
 end
 
 -- For Journey.lua, and for whoever opens this page on one view: View(v) changes to it, View() tells which it is
-NS.Rewards = { Info = Info, Cost = Cost, SLOTS = SLOTS, Sets = Sets, Chosen = Chosen, NextSet = NextSet, Owned = Owned, Purse = Purse,
+NS.Rewards = { Info = Info, Cost = Cost, SLOTS = SLOTS, Sets = Sets, Chosen = Chosen, NextSet = NextSet, SetSpecs = SetSpecs, Owned = Owned, Purse = Purse,
                Vendor = function(side) return ARMOR[side] end, Mark = Mark, page = upgrade,
                View = function(v) if v then view, offset = v, 0 end return view end }

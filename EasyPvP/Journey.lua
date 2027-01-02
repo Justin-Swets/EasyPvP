@@ -138,7 +138,7 @@ end
 local goalCard, runCard = Card(0, "Next goal"), Card(HALF + 6, "Run this")
 
 local heading = L.TextAt(page, 12, "gold", "TOPLEFT", 4, -78 - DOWN)
-local nextSet = L.Button(page, "Next set", 90, 20)
+local nextSet = L.Button(page, "", 150, 20)
 nextSet:SetPoint("TOPRIGHT", 0, -72 - DOWN)
 nextSet:SetScript("OnClick", function() R.NextSet() offset = 0 NS.Draw.Journey() end)
 
@@ -285,10 +285,10 @@ function NS.Draw.Journey()
             for _, k in ipairs({ "name", "price", "gain", "status" }) do row[k]:SetText("") end
         end
     end
-    local text = "Your order, biggest upgrade first" .. (j.sets > 1 and (", set %d of %d"):format(R.Chosen(j.sets), j.sets) or "")
+    local text = (j.sets > 0 and "Your order for " .. R.SetSpecs(R.Chosen(j.sets)) or "Your order") .. ", biggest upgrade first" .. (j.sets > 1 and (", set %d of %d"):format(R.Chosen(j.sets), j.sets) or "")
     if count > ROWS then text = text .. L.Paint("faint", ("   %d-%d of %d"):format(offset + 1, offset + ROWS, count)) end
     heading:SetText(text)
-    if j.sets > 1 then nextSet:Show() else nextSet:Hide() end
+    if j.sets > 1 then nextSet:Show() nextSet:SetText("Show " .. R.SetSpecs(R.Chosen(j.sets) % j.sets + 1)) else nextSet:Hide() end
     note:SetText(j.pending > 0 and ("Still loading %d pieces."):format(j.pending) or "Upgrades are counted by Stamina, then armor. The final goal: epic weapons at rank 14.")
     local full = {}
     for bg, n in pairs(j.purse.marks) do if n >= NS.MARKS_MAX then full[#full + 1] = Short(bg) end end

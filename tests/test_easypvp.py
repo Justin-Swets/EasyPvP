@@ -493,7 +493,7 @@ def t_steps():
     # the slash command opens that view, closes it when it is there, and keeps whichever view was open
     L.execute('SlashCmdList.EASYPVP("journey")'); assert not L.eval('EasyPvPPanel.shown'); L.execute('SlashCmdList.EASYPVP("upgrade")'); assert L.eval('EasyPvPPanel.shown')
     L.execute('NS.Rewards.View("blue") tick(1)'); hasnt(L,'Next goal'); L.execute('SlashCmdList.EASYPVP("upgrade") tick(1)'); assert L.eval('EasyPvPPanel.shown'); has(L,'Next goal')
-    L.execute('NS.Rewards.View("blue") NS.TogglePanel("Rank") EasyPvPPanelTab4.s.OnClick()'); has(L,'Blue armor, no rank needed')
+    L.execute('NS.Rewards.View("blue") NS.TogglePanel("Rank") EasyPvPPanelTab4.s.OnClick()'); has(L,'Blue armor for Arms, Fury')
     # the cog: to Settings and back to where you were; no tab is lit meanwhile
     cog='EasyPvPPanelSettings.s.OnEnter(EasyPvPPanelSettings) EasyPvPPanelSettings.s.OnClick(EasyPvPPanelSettings) EasyPvPPanelSettings.s.OnLeave(EasyPvPPanelSettings) '
     L.execute(cog); assert shown()==['Settings'] and sel()==[] and L.eval('EasyPvPPanelSettings.lock'); check_layout(L)
@@ -534,7 +534,7 @@ def t_title():
     for v,want in (('v3.1.1','3.1.1'),('3.10.0','3.10.0'),('v4.0','4.0'),('@project-version@','')): L.execute(f'C_AddOns.GetAddOnMetadata=function() return "{v}" end'); assert L.eval('NS.TitleText()').endswith('|cffffd100'+want+'|r'),v
 def t_sets():
     L=boot(None,'prog.renownLevel=9 '); many=[(s,c) for s in ('Horde','Alliance') for c,v in L.eval(f'NS.PVP_SETS.{s}').items() if len(v)>1]; assert many
-    press='for _,o in ipairs(all) do if o.lab and o.lab.text=="Next set" and o:IsVisible() then o.s.OnClick(o) end end '
+    press='for _,o in ipairs(all) do if o.lab and o.lab.text:find("^Show ") and o:IsVisible() then o.s.OnClick(o) end end '
     s,c=next(x for x in many if x[0]=='Horde'); cls=f'UnitClass=function() return "{c}","{c}" end '
     L=boot(None,cls); n=L.eval(f'#NS.PVP_SETS.Horde.{c}'); pick=lambda: L.eval(f'NS.Rewards.Chosen({n})')
     assert pick()==1; L.execute('NS.TogglePanel("Rewards","next") tick(1) '+press); assert pick()==2; has(L,f'set 2 of {n}'); check_layout(L)
@@ -544,6 +544,45 @@ def t_sets():
     L.execute('NS.TogglePanel("Rewards")')
     for _ in range(n-1): L.execute(press)
     assert pick()==1; L.execute('EasyPvPDB.armorSet["Me-Realm"]="x"'); assert pick()==1; L.execute('EasyPvPDB.armorSet["Me-Realm"]=99'); assert 1<=pick()<=n
+def t_specs():
+    # every set and item against the stats in the game's own table
+    I={r['ID']:r for r in csv.DictReader(open(f'{DB}/ItemSparse.csv',encoding='utf8'))}
+    def stats(i): return {int(I[str(i)][f'StatModifier_bonusStat_{k}']) for k in range(10) if int(I[str(i)][f'StatModifier_bonusStat_{k}'] or 0)>0 and float(I[str(i)][f'StatPercentEditor_{k}'] or 0)>0}
+    AGI,STR,INT,AP,HEAL,SP=3,4,5,38,41,45
+    def fits(kind,s):
+        phys=s&{AGI,STR,AP}
+        return {'heal':HEAL in s,'spell':SP in s and not phys and HEAL not in s,'caster':not phys and not s&{HEAL,SP},'physical':bool(phys) and SP not in s,'hybrid':STR in s and bool(s&{INT,SP}),'feral':bool(phys),'tank':not s&{INT,SP,HEAL}}.get(kind,True)
+    L=boot(); n=0
+    for side in ('Alliance','Horde'):
+        for c,sets in L.eval(f'NS.PVP_SETS.{side}').items():
+            kinds=list(L.eval(f'NS.SET_FOR.{side}.{c}').values()); assert len(kinds)==len(list(sets.values())) and len(set(kinds))==len(kinds),(side,c)
+            for k,q in zip(kinds,sets.values()):
+                for half in q.values():
+                    have=set().union(*(stats(i) for i in half.values())); assert fits(k,have),(side,c,k,have); n+=1
+                    if c=='DRUID' and k=='feral': assert HEAL not in have
+    listed=dict(L.eval('NS.ITEM_FOR').items()); assert all(fits(k,stats(i)) for i,k in listed.items() if i!=19324),[i for i,k in listed.items() if not fits(k,stats(i))]
+    firsts={r[2] for bg in L.eval('NS.REP_REWARDS').values() for v in bg.values() for r in v.values()}|{i for v in L.eval('NS.PVP_WEAPONS').values() for i in v.values()}
+    assert set(listed)<=firsts; plain_=[i for i in firsts-set(listed) if stats(i)-{7}]; assert not plain_,plain_       # only gear with nothing but Stamina goes without
+    print('   checked the specs of',n,'armor sets and',len(listed),'items against their stats')
+    # on the page
+    see=lambda c,v,s='Horde',own=True: L.execute(f'side="{s}" class="{c}" level=60 NS.TogglePanel("Rank") NS.TogglePanel("Rewards","{v}") tick(1)')
+    def sets(c,s):
+        out=[]
+        for k in range(len(list(L.eval(f'NS.SET_FOR.{s}.{c}').values()))): L.execute(f'NS.db.armorSet["Me-Realm"]={k+1}'); see(c,'blue',s); out.append(re.search(r'Blue armor for (.*?)(, set|  |\n| \|)',text(L))[1]); check_layout(L); see(c,'next',s); check_layout(L); has(L,'Your order for '+out[-1])
+        return out
+    assert sets('SHAMAN','Horde')==['Elemental','Enhancement','Restoration']; assert sets('DRUID','Horde')==['Restoration','Feral','Balance'] and sets('DRUID','Alliance')==['Balance','Feral','Restoration']
+    assert sets('PRIEST','Horde')==['Shadow','Discipline, Holy'] and sets('PRIEST','Alliance')==['Discipline, Holy','Shadow']; assert sets('PALADIN','Horde')==['Retribution','Holy']; assert sets('WARRIOR','Horde')==['Arms, Fury']; assert sets('MAGE','Horde')==['all specs']
+    L.execute('NS.db.armorSet["Me-Realm"]=1'); see('PRIEST','blue'); has(L,'Show Discipline, Holy'); L.execute('NS.db.armorSet["Me-Realm"]=2 tick(1)'); has(L,'Show Shadow'); check_layout(L)
+    see('SHAMAN','weapons'); has(L,'For Enhancement'); has(L,'For Elemental, Restoration'); hasnt(L,'For healers'); check_layout(L)
+    wheel='for _,o in ipairs(all) do if o.s.OnMouseWheel and o:IsVisible() then o.s.OnMouseWheel(o,%d) end end '
+    only='for _,o in ipairs(all) do if o.kind=="CheckButton" and o:IsVisible() then o.s.OnClick(o) end end '
+    see('WARRIOR','weapons'); has(L,'For Arms, Fury'); L.execute('for _=1,9 do '+wheel%-4+'end'); has(L,'For Protection'); L.execute(only)
+    for c in ('WARRIOR','MAGE','DRUID','HUNTER','MONK'):
+        for v in ('weapons','Warsong Gulch','Arathi Basin','Darkspear Islands','Alterac Valley'):
+            see(c,v); seen=''
+            for _ in range(16): check_layout(L); seen+=text(L); L.execute(wheel%-1)
+            if v=='weapons' and c=='WARRIOR': assert 'For healers' in seen and 'For casters' in seen and 'For spell damage' in seen,seen
+            if v=='Alterac Valley' and c=='MAGE': assert 'For Arcane' in seen and 'For Frost' in seen
 def t_boxcost():
     L=boot(); L.execute('n=0 for _,f in ipairs({"IsQuestFlaggedCompleted","IsOnQuest","ReadyForTurnIn","GetQuestObjectives","GetQuestRewardCurrencies"}) do local o=C_QuestLog[f] C_QuestLog[f]=function(...) n=n+1 return o(...) end end qdone={true,true,true,true} qlog[5]={8,25} '+AB+' tick(4) n=0 tick(10)')
     assert 0<L.eval('n')<=6*50,L.eval('n'); has(L,'8 / 25')
@@ -860,7 +899,7 @@ def t_rewards():
                 for v in views(L):
                     for turn in range(3):
                         check_layout(L); L.execute('NS.Draw.Rewards()'); t=text(L); assert 'Loading' not in t and ('Rank ' in t or 'evel ' in t or 'Friendly' in t),t
-                        if v in('Blue armor','Epic armor'): L.execute('for _,o in ipairs(all) do if o.lab and o.lab.text=="Next set" and o.shown then o.s.OnClick(o) end end')
+                        if v in('Blue armor','Epic armor'): L.execute('for _,o in ipairs(all) do if o.lab and o.lab.text:find("^Show ") and o.shown then o.s.OnClick(o) end end')
                         else: L.execute(wheel%-4)
     for k in ('Known',): pass
     L.execute('side="Horde" class="WARRIOR" level=60 honor=8450 bag={[20558]=12,[20559]=8,[272478]=1} NS.TogglePanel("Rank") NS.TogglePanel("Rewards")')
