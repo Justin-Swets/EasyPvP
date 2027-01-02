@@ -1,57 +1,73 @@
 # EasyPvP
 
-Everything about your PvP in one window: rank, weekly quests, battleground reputation, rewards and match history. Inside a battleground, a small box shows capture timers, who is winning and one-click team calls.
+**Your whole PvP life in WoW Forever, in one window.** See what to do next for your rank, which gear to buy and which battleground pays you the most. Inside a battleground, a small box shows capture timers, who is winning and one-click team calls.
 
-## Features
+![The Overview tab with rank progress, what to do next, marks and the fastest battlegrounds](https://raw.githubusercontent.com/Justin-Swets/EasyPvP/main/curseforge/images/overview.jpg)
 
-**Overview**
-- Rank Points to the next rank, and about how many battlegrounds that takes at your win rate.
-- What to do next: your weekly quest, your next purchase and the battleground to run. Click one to open its page.
-- How much still fits under this week's cap, and your win/loss record.
-- How many of each battleground's Marks of Honor you have in your bags and bank.
-- Which battleground pays you the fastest, for Honor and for Rank Points, from your own latest matches and this week's bonus battleground.
+## Know what to do next
 
-**Weekly quests**
+- Rank Points to your next rank, and about how many battlegrounds that takes at your win rate.
+- Your weekly quest, your next purchase and the battleground to run. Click a line to open its page.
+- This week's cap, your win/loss record and the Marks of Honor in your bags and bank.
+- Which battleground pays **you** the fastest, for Honor and for Rank Points, from your own latest matches.
+
+## Win more in battlegrounds
+
+![The battleground box in Arathi Basin with team call buttons, the win predictor and capture timers](https://raw.githubusercontent.com/Justin-Swets/EasyPvP/main/curseforge/images/battleground-box.jpg)
+
+- **Capture timers** for Arathi Basin, Darkspear Islands and Alterac Valley, and who holds each point.
+- **Win predictor** for Arathi Basin and Darkspear Islands: who wins, when, the final score and how many bases you need.
+- **Team calls:** one click tells your team about a base (Inc, Inc 3+, Help, Safe) or the flag. Works in combat.
+- **Flags:** who is carrying them, and about when they are back, in Warsong Gulch and Darkspear Islands.
+- **Raid leader warnings:** assaults, captures, defenses and flag changes are announced by themselves. You can turn that off.
+
+The box only shows inside battlegrounds. Messages start with "EasyPvP:", so your team knows where they come from.
+
+## Plan your gear
+
+![The next upgrade with a list of PvP armor in the order to buy it](https://raw.githubusercontent.com/Justin-Swets/EasyPvP/main/curseforge/images/next-upgrade.jpg)
+
+- **Next upgrade:** which PvP armor to get next, biggest Stamina upgrade first, what it still costs and which battleground to run for it.
+- Warns you when buying something cheaper would delay your goal.
+
+![Epic PvP armor with prices and the rank each piece needs](https://raw.githubusercontent.com/Justin-Swets/EasyPvP/main/curseforge/images/rewards.jpg)
+
+- **Everything you can buy** with rank, Honor, marks and reputation: armor sets, epic upgrades, rank 14 weapons and each battleground's reputation gear.
+- Which talent spec each armor set, weapon and reputation item is for.
+- What a full set still costs, and about how many battlegrounds that takes.
+- Hover for the tooltip, Ctrl-click to try an item on, and mark the vendor on your map.
+
+## Swap gear and check your enchants
+
+![The Enchants view comparing the enchant on each slot with the best one for PvP](https://raw.githubusercontent.com/Justin-Swets/EasyPvP/main/curseforge/images/enchants.jpg)
+
+- **One-click gear swap:** pick your PvP gear once, then one click puts it on and another switches back. It also swaps by itself when you enter and leave a battleground, if you like.
+- **Your stats** in the gear you are wearing: health, mana, attack power, spell power, healing, crit and armor.
+- **Enchants:** what is on each slot now and our pick of the best one for your spec in PvP. Hover for where it comes from, its materials and what else is good.
+
+## Climb to rank 14
+
+![The Road to 14 tab with every rank, what it unlocks and what it still takes](https://raw.githubusercontent.com/Justin-Swets/EasyPvP/main/curseforge/images/road-to-14.jpg)
+
+- Every rank: what it unlocks, the points you still need, and how many wins, bonus wins or battlegrounds that takes.
+- Your goal for this week, and when the next ranks are expected to open.
+- The bonus battleground of this week and the next four.
+
+## Never miss a weekly
+
+![The ten Field of Honor quests with progress and Rank Points](https://raw.githubusercontent.com/Justin-Swets/EasyPvP/main/curseforge/images/weekly.jpg)
+
 - All ten Field of Honor quests: what each asks for, your progress, the Rank Points it pays and which one to do next.
 - Warns you when a quest's Rank Points won't fit under this week's cap.
 
-**Your next upgrade** (on the Rewards tab)
-- Which PvP armor to get next for your class, with the biggest Stamina upgrade over what you wear first.
-- What your next piece still costs in Honor and marks, and which battleground to run for it.
-- Pieces waiting on a rank or level say so, and cheaper ones warn you when buying them would delay your goal.
+## Look back
 
-**Road to 14**
-- Every rank at a glance: what it unlocks, the points you still need, and how many wins, bonus wins or battlegrounds that takes at your win rate, after the weeklies you have left.
-- Your goal for this week, and when the next ranks are expected to open.
-- The bonus battleground (Call to Arms) of this week and the next four.
+![Match history with the last seven days on top](https://raw.githubusercontent.com/Justin-Swets/EasyPvP/main/curseforge/images/history.jpg)
 
-**Rewards**
-- Which talent spec each armor set, weapon and reputation item is for.
-- Everything rank, Honor, marks and reputation buy: armor sets for your class, epic upgrades, rank 14 weapons and each battleground's reputation gear.
-- Prices and requirements at a glance, in red when you can't afford them yet and green when you qualify.
-- What a full set still costs, how many marks you're missing, and about how many battlegrounds that takes.
-- Hover for the item's tooltip, Ctrl-click to try it on, and mark the vendor on your map.
+- **Match history:** result, length, Rank Points, reputation, Honor and kills for every battleground.
+- **Reputation:** your standing with all four battleground factions, and about how many matches and hours until Exalted.
 
-**PvP gear swap**
-- Pick your PvP gear once, then one click puts it on and another switches back to what you wore before.
-- See your health, mana, attack power, spell power, crit and armor in the gear you are wearing.
-- Enchants: what is on each slot now, the best PvP enchant for your spec, where it comes from and its materials.
-- Swaps by itself when you enter and leave a battleground. You can turn that off.
-- Also with Shift-click on the minimap button, or `/epvp swap` in a macro on your action bar. During combat the swap waits until combat ends.
-
-**Reputation**
-- Your standing with all four battleground factions, and about how many matches and hours until Exalted, based on your own recent matches.
-
-**Match history**
-- Result, length, Rank Points, reputation, Honor and kills for every battleground, with your last seven days on top.
-
-**Battleground box** (only shown inside battlegrounds)
-- **Capture timers** for Arathi Basin, Darkspear Islands and Alterac Valley, with the map's own icons showing who holds each point.
-- **Flags:** who is carrying them, and about when they are back, in Warsong Gulch and Darkspear Islands.
-- **Win predictor** for Arathi Basin and Darkspear Islands: who wins, when, the final score and how many bases you need. Captures in progress are counted in.
-- **Team calls:** one click tells your team about a base (Inc, Inc 3+, Help, Safe) or the flag. Works in combat.
-- Messages start with "EasyPvP:", so your team knows where they come from. A button in Settings tells battleground chat about the addon.
-- **Raid leader warnings:** assaults, captures, defenses and flag changes are announced as raid warnings by themselves. Turn it off in Settings if you prefer. Shift-click a team call to send it as a raid warning, even in combat.
+*The pictures show an example character.*
 
 ## Commands
 

@@ -1097,5 +1097,6 @@ for k,f in list(globals().items()):
     if k.startswith('t_') and (PART=='all' or PART!='shots' and {'t_rewards':'rewards','t_enchants':'enchants','t_enchantdata':'enchants'}.get(k,'rest')==PART):
         try: f(); print('PASS',k)
         except Exception as e: bad+=1; import traceback; print('FAIL',k,str(e)[:900],traceback.extract_tb(e.__traceback__)[1])
+if PART=='store': exec(open('tests/store.py',encoding='utf8').read())
 if ('--shots' in sys.argv or PART=='shots') and not bad: exec(open('tests/shots.py',encoding='utf8').read())
 sys.exit(bad>0)
