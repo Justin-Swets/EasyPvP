@@ -1,5 +1,12 @@
 # EasyPvP
 
+## v3.4.0
+
+- Gear: see your health, mana, attack power, spell power, healing, crit and armor in the gear you are wearing. They change as you swap. Hover over them for melee, ranged and spell crit.
+- Gear: the new Enchants button compares the enchants on your gear with the best ones for PvP. It reads your spec from your talents, and you can choose another. Hover over a line for where the enchant comes from, its materials and what else is good there.
+- Overview: at level 60, a line under "What to do next" tells you which of your gear has no enchant.
+- `/epvp enchants` opens the enchants.
+
 ## v3.3.0
 
 - Rewards: see which talent spec the gear is for. Armor sets name their spec, the button next to them names the one it changes to, and weapons and reputation gear say which of your specs they suit, or who they are for if none does.

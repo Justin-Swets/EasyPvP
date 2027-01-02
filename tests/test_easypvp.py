@@ -21,7 +21,7 @@ function InCombatLockdown() return combat end
 local M = {}
 -- strict: only widget methods that exist in the game
 for n in ([[SetMovable EnableMouse EnableMouseWheel SetClampedToScreen RegisterForDrag SetWordWrap SetShadowOffset SetShadowColor SetHitRectInsets AddMaskTexture
- SetFrameStrata SetFrameLevel RegisterForClicks SetHighlightTexture StartMoving SetOwner AddLine]]):gmatch("%S+") do M[n]=function() end end
+ SetFrameStrata SetFrameLevel RegisterForClicks SetHighlightTexture StartMoving SetOwner AddLine AddDoubleLine]]):gmatch("%S+") do M[n]=function() end end
 local function guard(o, what) assert(not (combat and o.protected), "ACTION BLOCKED in combat: "..what) end
 local function protect(o) while o and not o.protected do o.protected=true; for _,p in ipairs(o.pts) do protect(p[2]) end o=o.parent end end
 function M:StopMovingOrSizing() guard(self,"StopMoving") end
@@ -866,6 +866,104 @@ def t_swap():
     L=boot('EasyPvPDB={gear={["Me-Realm"]={picks={[1]={guid="Item-2",link="|Hitem:2:2|h[PvP Helm]|h"}}}}}',SIM); L.execute('g=C_Item.GetItemGUID C_Item.GetItemGUID=function() end '+ENTER+'tick(3)'); assert W(L)==START; L.execute('C_Item.GetItemGUID=g tick(4)'); assert W(L).startswith('1:2 ')
     L.execute('C_Item.GetItemGUID=function() return SECRET end GetInventoryItemLink=function() return SECRET end NS.TogglePanel("Gear") tick(2) NS.SwapGear() tick(20)'); check_layout(L)
     L=boot(); L.execute('NS.TogglePanel("Gear") tick(1)'); check_layout(L); L.execute('NS.SwapGear()')
+STATS=r'''
+-- The stats as the game gives them: attack power as base, gains and losses; spell power by school from 2 (Holy) to 7 (Arcane)
+function UnitHealthMax(u) assert(u=="player") return hp end function UnitPowerMax(u,k) assert(u=="player" and k==0) return mp end
+function UnitAttackPower() return ap[1],ap[2],ap[3] end function UnitRangedAttackPower() return rap,0,0 end
+function GetSpellBonusDamage(s) assert(s>=2 and s<=7) return s==school and sp+extra or sp end function GetSpellBonusHealing() return heal end
+function GetCritChance() return crit[1] end function GetRangedCritChance() return crit[2] end function GetSpellCritChance() return crit[3] end
+function UnitArmor() return 1,armor,1,1 end
+hp,mp,ap,rap,sp,school,extra,heal,crit,armor=4210,0,{900,150,-50},320,0,5,0,0,{21.449,18,0},5120
+'''
+def t_stats():
+    def shown(L): return [(plain(c.label.text),plain(c.value.text)) for c in L.globals().all.values() if c.label and c.value and not isinstance(c.label,str) and visible(c) and visible(c.label)]
+    def see(pre):
+        L=boot(None,SIM+STATS+pre); L.execute('NS.TogglePanel("Gear") tick(1)'); check_layout(L); return L,shown(L)
+    L,got=see(''); assert got==[('Health','4,210'),('Attack power','1,000'),('Crit','21.4%'),('Armor','5,120')],got        # no mana or spell power on a warrior
+    L.execute('hp=4510 ap={900,300,0} tick(1)'); assert shown(L)[:2]==[('Health','4,510'),('Attack power','1,200')]               # follows a gear change by itself
+    L,got=see('class="MAGE" mp=6800 ap={40,0,0} sp=212 extra=20 heal=212 crit={4,4,12.96} armor=900'); assert got==[('Health','4,210'),('Mana','6,800'),('Attack power','40'),('Spell power','212'),('Crit','13.0%'),('Armor','900')],got
+    o=next(c.parent for c in L.globals().all.values() if c.label and not isinstance(c.label,str) and c.label.text=='Health'); L.globals().STRIP=o; t=tip(L,'STRIP'); assert '   Your best school: 232' in t and '   Spells: 13.0%' in t,t
+    L,got=see('class="PRIEST" mp=99999 hp=99999 ap={9999,0,0} sp=9999 heal=99999 crit={4,4,100} armor=99999'); assert len(got)==7 and ('Healing','99,999') in got,got     # the most there can be, and it fits
+    L,got=see('class="HUNTER" mp=3000 ap={500,0,0} rap=1400'); assert ('Ranged power','1,400') in got and 'Attack power' not in dict(got) and 'Spell power' not in dict(got),got
+    L,got=see('class="MAGE" hp=SECRET mp=SECRET ap={SECRET,SECRET,SECRET} sp=SECRET extra=nil school=0 heal=SECRET crit={SECRET,SECRET,SECRET} armor=SECRET'); assert len(got)==6 and {v for _,v in got}=={'-'},got
+    L=boot(); L.execute('NS.TogglePanel("Gear") tick(1)'); assert {v for _,v in shown(L)}=={'-'}; check_layout(L)                                                     # a client without these functions
+ENCH=r'''
+-- Worn gear as links with the enchant in them, and the talent window's points: { tree name, points }
+gearlist={} trees=nil
+function wear(slot,kind,enchant) local id=90000+slot items[id]={name="Thing",slot="INVTYPE_"..kind,icon=134420,class=4,sub=0,kind="",q=4,ilvl=60,req=60} gearlist[slot]="|cffa335ee|Hitem:"..id..":"..(enchant or "").."::::::60|h[Thing]|h|r" end
+C_Item.GetItemInfoInstant=(function(old) return function(l) return old(type(l)=="number" and l or tonumber(l:match("item:(%d+)"))) end end)(C_Item.GetItemInfoInstant)
+function GetInventoryItemLink(u,s) return gearlist[s] end
+C_SpecializationInfo={GetActiveSpecGroup=function() return 2 end,GetCombatConfigIDForSpecGroup=function(g) assert(g==2) return 77 end}
+C_Traits={GetConfigInfo=function(c) assert(c==77) return trees and {treeIDs={9}} end,
+ GetGroupDisplayInfoByTreeID=function(t) assert(t==9) local o={} for i,x in ipairs(trees) do o[i]={groupID=500+i,displayName=x[1]} end return o end,
+ GetGroupCurrencyInfo=function(c,ids) local o={} for i=#ids,1,-1 do o[#o+1]={traitNodeGroupID=ids[i],currencyInfos={{spent=trees[ids[i]-500][2]}}} end return o end}
+'''
+def t_enchantdata():
+    '''each pick against the game: the spell puts that enchant on, it goes on that slot, and it takes those materials'''
+    R=lambda n,k: {r[k]:r for r in csv.DictReader(open(f'{DB}/{n}.csv',encoding='utf8'))}
+    E,eq,reag,names,it=R('SpellItemEnchantment','ID'),R('SpellEquippedItems','SpellID'),R('SpellReagents','SpellID'),R('SpellName','ID'),R('ItemSparse','ID')
+    put,make,uses,pts={},{},{},{}; fx=R('ItemEffect','ID')
+    for r in csv.DictReader(open(f'{DB}/SpellEffect.csv',encoding='utf8')):
+        pts.setdefault(r['SpellID'],set()).add(int(float(r['EffectBasePointsF'])))
+        if r['Effect']=='53': put[r['SpellID']]=r['EffectMiscValue_0']
+        if r['Effect']=='24': make.setdefault(r['EffectItemType'],[]).append(r['SpellID'])
+    for r in csv.DictReader(open(f'{DB}/ItemXItemEffect.csv',encoding='utf8')): uses.setdefault(fx[r['ItemEffectID']]['SpellID'] if r['ItemEffectID'] in fx else '',[]).append(r['ItemID'])
+    L=boot(); G=L.globals(); nums=lambda s: sorted(map(int,re.findall(r'\d+',s)))
+    for i,t in L.eval('NS.ENCHANTS').items():
+        e=E[str(i)]; assert '$' not in t,t
+        if t[0]=='+' and '$' in e['Name_lang']: assert set(nums(t))<={int(e[f'EffectPointsMin_{k}']) for k in range(3)}|{v for k in range(3) for v in pts.get(e[f'EffectArg_{k}'],())},(i,t)
+        elif t[0]=='+' and re.search(r'\+\d',e['Name_lang']) and i not in (2566,2505,2590): assert nums(t)==nums(e['Name_lang']),(i,t,e['Name_lang'])
+    BIT=dict(head=1,neck=2,shoulder=3,back=16,chest=5,wrist=9,hands=10,legs=7,feet=8,shield=14,held=23); seen=set(); n=0
+    for cls,specs in L.eval('NS.ENCHANT_SPECS').items():
+        for spec in specs.values():
+            for place in list(BIT)+['one','two','ranged']:
+                good=L.eval('NS.EnchantsFor')(spec,place)
+                if good is None: assert place in ('held','shield','ranged') ,(cls,spec[1],place); continue
+                good=list(good.values()); assert None not in good and len({g[1] for g in good})==len(good),(cls,spec[1],place)      # no misspelt or repeated pick
+                for g in good:
+                    i,spell=str(g[1]),str(g[2]); assert put[spell]==i,(g[3],spell); assert L.eval('NS.ENCHANTS')[g[1]]; q=eq[spell]; c,sub,inv=[int(q['EquippedItem'+k]) for k in ('Class','Subclass','InvTypes')]
+                    if place in BIT:
+                        assert c==4 and (inv>>BIT[place]&1 or place=='shield' and sub>>6&1 and inv in (0,1<<14)),(g[3],place,c,sub,inv)
+                    elif place=='ranged': assert c==2 and sub==262156 and cls in ('HUNTER','ROGUE','DRUID')
+                    else: assert c==2 and sub>>(7 if place=='one' else 8)&1,(g[3],place,sub)                                          # one- and two-handed swords
+                    if g[5]:
+                        r=reag.get(spell)
+                        if r is None: r=reag[next(s for item in uses[spell] for s in make.get(item,[]) if s in reag and it[item]['Display_lang']==g[3])]
+                        assert g[5]==', '.join(f"{r[f'ReagentCount_{k}']} {it[r[f'Reagent_{k}']]['Display_lang']}" for k in range(8) if r[f'Reagent_{k}']!='0'),g[3]
+                    assert names[spell]['Name_lang'].endswith(g[3]) or any(it[x]['Display_lang']==g[3] for x in uses.get(spell,[])),(g[3],names[spell]['Name_lang'])
+                    seen.add((i,place)); n+=1
+    print(f'   checked {len(seen)} enchants on their slots against game tables')
+def t_enchants():
+    def see(pre='',db=None):
+        L=boot(db,ENCH+pre); L.execute('NS.TogglePanel("Gear","enchants") tick(1)'); check_layout(L); return L
+    def rows(L): return {plain(r.slot.text):(plain(r.now.text),plain(r.best.text),'best' if visible(r.mark) else plain(r.state.text)) for r in L.globals().all.values() if r.slot and r.best and not isinstance(r.slot,str) and visible(r)}
+    def btns(L): return [o.lab.text for o in L.globals().all.values() if o.tmpl=='UIPanelButtonTemplate' and visible(o) and o.lab and o.lab.text not in ('Enchants','Back to gear','Switch back','Put on PvP gear')]
+    def click(L,label): o=[o for o in L.globals().all.values() if visible(o) and o.s.OnClick and o.lab and o.lab.text==label]; assert len(o)==1,(label,len(o)); o[0].s.OnClick(o[0]); check_layout(L)
+    L=see('trees={{"Arms",5},{"Fury",31},{"Protection",15}} wear(1,"HEAD",1503) wear(7,"LEGS",1506) wear(9,"WRIST",927) wear(8,"FEET") wear(3,"SHOULDER",2606) wear(6,"WAIST") wear(16,"2HWEAPON",1900) wear(5,"ROBE",99999)')
+    r=rows(L); assert btns(L)==['Arms','> Fury <','Protection'],btns(L); assert 'Ranged' not in r and 'Waist' not in r and len(r)==11
+    assert r['Head']==('+150 health','+150 health','best') and r['Legs']==('+8 Strength','+150 health','Good') and r['Wrist']==('+7 Strength','+9 Strength','Upgrade') and r['Feet']==('None','8% run speed','Missing'),r
+    assert r['Shoulder'][2]=='Good' and r['Main hand']==('Crusader','Crusader','best') and r['Off hand']==('Two-handed weapon','-','') and r['Back'][0]=='Nothing worn' and r['Chest'][0]=='Another enchant' and r['Chest'][2]=='Upgrade',r
+    click(L,'Protection'); assert rows(L)['Feet'][1]=='+4 Defense, +10 Stamina' and '> Protection <' in btns(L) and L.eval('NS.db.enchantSpec["Me-Realm"]')==3
+    click(L,'Fury'); assert L.eval('NS.db.enchantSpec["Me-Realm"]') is None; L.execute('trees[1][2]=41 tick(1)'); assert '> Arms <' in btns(L)                       # follows the talents again
+    o=next(x for x in L.globals().all.values() if x.slot and x.best and not isinstance(x.slot,str) and x.slot.text=='Wrist'); L.globals().ROW=o; t=tip(L,'ROW'); assert '+9 Strength' in t and 'Materials: 6 Illusion Dust, 6 Greater Eternal Essence' in t and any(x.startswith('From: An enchanter') for x in t),t
+    hasnt(L,'gear below'); click(L,'Back to gear'); has(L,"Click a slot to pick an item"); hasnt(L,'Best in PvP'); click(L,'Enchants'); has(L,'Best in PvP'); hasnt(L,'Click a slot')
+    L=see('class="DRUID" trees={{"Balance",2},{"Feral Combat",40},{"Restoration",9}}'); assert btns(L)==['Balance','> Feral <','Restoration']
+    L=see('class="DRUID" trees={{"Gleichgewicht",2},{"Wilder Kampf",1},{"Wiederherstellung",9}}'); assert btns(L)[2]=='> Restoration <'                              # another language: by place
+    L=see('class="PRIEST"'); assert btns(L)==['Discipline','Holy','Shadow']; has(L,'Pick your spec'); click(L,'Shadow'); hasnt(L,'Pick your spec')                     # talents not readable
+    L=see('class="HUNTER" wear(18,"RANGED",664) wear(16,"WEAPON") wear(17,"WEAPONOFFHAND",2564)'); r=rows(L); assert btns(L)==[] and r['Ranged']==('+7 ranged damage','+2% ranged crit','Good') and r['Main hand'][1]=='+15 Agility' and r['Off hand'][2]=='best',r
+    L=see('class="SHAMAN" trees={{"Elemental",40},{"Enhancement",0},{"Restoration",9}} wear(16,"WEAPONMAINHAND") wear(17,"SHIELD") wear(10,"HAND")'); r=rows(L); assert r['Off hand'][1]=='+1% crit' and r['Hands'][1]=='+20 Nature damage',r
+    for c in ('WARRIOR','PALADIN','HUNTER','ROGUE','PRIEST','SHAMAN','MAGE','WARLOCK','DRUID'):
+        for k in (1,2,3):
+            for hands in ('wear(16,"2HWEAPON",8212)','wear(16,"WEAPON") wear(17,"SHIELD",7661)','wear(16,"WEAPON") wear(17,"HOLDABLE",2505)'):
+                L=see(f'class="{c}" '+' '.join(f'wear({s},"{n}",{e})' for s,n,e in ((1,'HEAD',7634),(2,'NECK',8219),(3,'SHOULDER',7882),(15,'CLOAK',2619),(5,'CHEST',8719),(9,'WRIST',2566),(10,'HAND',2617),(7,'LEGS',7629),(8,'FEET',8719)))+hands,f'EasyPvPDB={{enchantSpec={{["Me-Realm"]={k}}}}}')
+                L.execute('for _,o in ipairs(all) do if o.slot and o.best and type(o.slot)=="table" and o.s.OnEnter then o.s.OnEnter(o) o.s.OnLeave(o) end end')
+    L=see('function GetInventoryItemLink() return SECRET end function UnitClass() return SECRET,SECRET end'); L=boot(); L.execute('NS.TogglePanel("Gear","enchants") tick(1)'); check_layout(L)
+    # the line on the Overview: only at the highest level, and only while something is missing
+    step=lambda L: visible(L.eval('NS.Pages.Rank.steps.enchants'))
+    L=boot(None,ENCH+'wear(8,"FEET") wear(9,"WRIST") wear(3,"SHOULDER") wear(1,"HEAD",1503)'); L.execute('NS.TogglePanel("Rank") tick(1)'); assert step(L); has(L,'None on wrist, feet'); check_layout(L)
+    L.execute('wear(10,"HAND") wear(7,"LEGS") tick(1)'); has(L,'4 slots have none'); L.execute('local b=NS.Pages.Rank.steps.enchants b.s.OnEnter(b) b.s.OnClick(b)'); has(L,'Best in PvP')
+    L.execute('NS.TogglePanel("Rank") level=59 tick(1)'); assert not step(L); check_layout(L); L.execute('level=60 gearlist={} tick(1)'); assert not step(L)
+    L.execute('SlashCmdList.EASYPVP("enchants")'); has(L,'Best in PvP'); L.execute('SlashCmdList.EASYPVP("gear")'); has(L,'Click a slot to pick'); L.execute('SlashCmdList.EASYPVP("gear")'); assert not L.eval('EasyPvPPanel.shown')
 def t_titles():
     A_='Private,Corporal,Sergeant,Master Sergeant,Sergeant Major,Knight,Knight-Lieutenant,Knight-Captain,Knight-Champion,Lieutenant Commander,Commander,Marshal,Field Marshal,Grand Marshal'; H_='Scout,Grunt,Sergeant,Senior Sergeant,First Sergeant,Stone Guard,Blood Guard,Legionnaire,Centurion,Champion,Lieutenant General,General,Warlord,High Warlord'
     for i,(side,names) in enumerate((('Horde',H_),('Alliance',A_))):
@@ -996,7 +1094,7 @@ def t_tables():
 PART=next((a[7:] for a in sys.argv if a.startswith('--part=')),'all')
 bad=0
 for k,f in list(globals().items()):
-    if k.startswith('t_') and (PART=='all' or PART!='shots' and (k=='t_rewards')==(PART=='rewards')):
+    if k.startswith('t_') and (PART=='all' or PART!='shots' and {'t_rewards':'rewards','t_enchants':'enchants','t_enchantdata':'enchants'}.get(k,'rest')==PART):
         try: f(); print('PASS',k)
         except Exception as e: bad+=1; import traceback; print('FAIL',k,str(e)[:900],traceback.extract_tb(e.__traceback__)[1])
 if ('--shots' in sys.argv or PART=='shots') and not bad: exec(open('tests/shots.py',encoding='utf8').read())

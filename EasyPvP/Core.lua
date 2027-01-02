@@ -21,6 +21,7 @@ NS.DEFAULTS = {
     history     = {},      -- [character] = list of matches, see History.lua
     gear        = {},      -- [character] = PvP gear, see Gear.lua
     gearAuto    = true,    -- swap it by itself when entering and leaving a battleground
+    enchantSpec = {},      -- [character] = the spec you chose for the enchants, unless your talents tell
     session     = {},      -- [character] = Rank Points and Honor gained since login, see Rank.lua
     current     = nil,     -- the match being recorded for the history
     match       = nil,     -- the battleground in progress, so timers survive a /reload

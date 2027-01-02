@@ -18,10 +18,12 @@ Battleground.lua
 Warn.lua
 Win.lua
 RewardData.lua
+EnchantData.lua
 Panel.lua
 Road.lua
 Rewards.lua
 Gear.lua
+Enchants.lua
 Journey.lua
 Box.lua
 Options.lua

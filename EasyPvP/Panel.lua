@@ -147,16 +147,21 @@ L.TextAt(rank, 11, "faint", "TOPRIGHT", -4, -143):SetText("Click a line to open 
 rank.more = L.Inset(rank, 0, -158, IN, 102)
 local function Step(i, label, where, page, view)
     local b = CreateFrame("Button", nil, rank.more)
-    b:SetSize(IN - 10, 30)
-    b:SetPoint("TOPLEFT", 5, -6 - (i - 1) * 30)
+    -- of: how many lines share the space
+    function b:Place(of)
+        local h = math.floor(90 / of)
+        self:SetSize(IN - 10, h)
+        self:SetPoint("TOPLEFT", 5, -6 - (i - 1) * h)
+    end
+    b:Place(3)
     b:RegisterForClicks("LeftButtonUp")
     b.glow = b:CreateTexture(nil, "BACKGROUND")
     b.glow:SetAllPoints()
     b.glow:SetColorTexture(1, 0.82, 0, 0.12)
     b.glow:Hide()
-    L.TextAt(b, 12, "gold", "TOPLEFT", 9, -9):SetText(label)
-    b.text = L.TextAt(b, 12, "text", "TOPRIGHT", -24, -9)
-    L.TextAt(b, 12, "gold", "TOPRIGHT", -9, -9):SetText(">")
+    L.TextAt(b, 12, "gold", "LEFT", 9, 0):SetText(label)
+    b.text = L.TextAt(b, 12, "text", "RIGHT", -24, 0)
+    L.TextAt(b, 12, "gold", "RIGHT", -9, 0):SetText(">")
     b:SetScript("OnEnter", function(self)
         self.glow:Show()
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -174,7 +179,8 @@ local function Step(i, label, where, page, view)
     return b
 end
 rank.steps = { weekly = Step(1, "Weekly quest", "Weekly", "Weekly"), buy = Step(2, "Next purchase", "Rewards", "Rewards", "next"),
-               run = Step(3, "Battleground to run", "Road to 14", "Road to 14") }
+               run = Step(3, "Battleground to run", "Road to 14", "Road to 14"),
+               enchants = Step(4, "Enchants", "Enchants", "Gear", "enchants") }
 rank.marks = {}
 L.Heading(rank, 4, -270, "Marks in your bags")
 rank.banked = L.TextAt(rank, 11, "soft", "TOPRIGHT", -4, -271)
@@ -247,6 +253,15 @@ end
 
 local function DrawSteps(r, fast)
     local week, level = NS.ReadWeeklies(), NS.Num(NS.safe(UnitLevel, "player"))
+    -- The fourth line only shows at the highest level, while something you wear has no enchant
+    local bare = level and level >= 60 and NS.MissingEnchants() or {}
+    for _, step in pairs(rank.steps) do step:Place(#bare > 0 and 4 or 3) end
+    if #bare > 0 then
+        rank.steps.enchants:Set(#bare > 3 and #bare .. " slots have none" or "None on " .. table.concat(bare, ", "):lower())
+        rank.steps.enchants:Show()
+    else
+        rank.steps.enchants:Hide()
+    end
     local e, step = week.next, rank.steps.weekly
     if level and level < NS.WEEKLY_LEVEL then step:Set("From level " .. NS.WEEKLY_LEVEL, "soft")
     elseif not e then step:Set("All done for now", "green")
@@ -556,11 +571,11 @@ end
 -- Opening it
 ------------------------------------------------------------------------------------------------------------------------
 -- With a page name: open on that page, or close when it is already showing. Without: open or close on the last page.
--- view: which view of the Rewards page.
+-- view: which view of the Rewards or the Gear page.
 function NS.TogglePanel(name, view)
-    local there = not name or name == open and (not view or view == NS.Rewards.View())
+    local there = not name or name == open and (not view or view == NS[name].View())
     if panel:IsShown() and there then panel:Hide() return end
-    if view then NS.Rewards.View(view) end
+    if view then NS[name].View(view) end
     panel:Show()
     ShowPage(name or (open == "Settings" and "Rank") or open)
 end

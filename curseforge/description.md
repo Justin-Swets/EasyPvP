@@ -34,6 +34,8 @@ Everything about your PvP in one window: rank, weekly quests, battleground reput
 
 **PvP gear swap**
 - Pick your PvP gear once, then one click puts it on and another switches back to what you wore before.
+- See your health, mana, attack power, spell power, crit and armor in the gear you are wearing.
+- Enchants: what is on each slot now, the best PvP enchant for your spec, where it comes from and its materials.
 - Swaps by itself when you enter and leave a battleground. You can turn that off.
 - Also with Shift-click on the minimap button, or `/epvp swap` in a macro on your action bar. During combat the swap waits until combat ends.
 
@@ -59,6 +61,7 @@ Everything about your PvP in one window: rank, weekly quests, battleground reput
 | `/epvp upgrade` | Which PvP armor to get next |
 | `/epvp road` | What every rank still takes, and the bonus battlegrounds |
 | `/epvp gear` | Pick your PvP gear |
+| `/epvp enchants` | The best PvP enchants for your gear |
 | `/epvp swap` | Put it on, or switch back |
 | `/epvp weekly` | Field of Honor quests |
 | `/epvp rewards` | PvP gear and what it costs |

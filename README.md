@@ -20,7 +20,9 @@ capture timers, a win predictor and team calls.
   have to reach first, which battleground to run for it, and when a cheaper piece would delay your goal. Then what rank,
   Honor, marks and reputation buy, with the talent spec it suits, prices, requirements and the vendor's location. Shows what you own, what you can afford and what a full set still costs.
 - **Gear:** pick your PvP gear, then one click puts it on and another switches back to what you wore. Does it by itself
-  when you enter and leave a battleground (can be turned off).
+  when you enter and leave a battleground (can be turned off). Shows your health, mana, attack power, spell power, crit and
+  armor in the gear you are wearing. The Enchants button shows what is on each slot, the best enchant for your spec in PvP,
+  where it comes from and its materials.
 - **Reputation:** your standing with each battleground faction, and about how many matches and hours until Exalted.
 - **History:** result, length, Rank Points, reputation, Honor and kills of every match, with your last seven days on top.
 - **Settings** (the cog in the title bar): turn parts on or off, share the addon in battleground chat, lock the battleground box, or show a test box to place it.
@@ -42,7 +44,7 @@ Appears only inside battlegrounds.
 | Command | What it does |
 |---|---|
 | `/epvp` | Open or close the window |
-| `/epvp upgrade` / `road` / `weekly` / `rewards` / `gear` / `history` | Open that page |
+| `/epvp upgrade` / `road` / `weekly` / `rewards` / `gear` / `enchants` / `history` | Open that page |
 | `/epvp swap` | Put your PvP gear on, or switch back |
 | `/epvp config` | Settings |
 | `/epvp test` | A pretend battleground, to place the box |

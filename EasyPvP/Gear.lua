@@ -1,6 +1,6 @@
 -- The Gear page: pick your PvP gear once, then put it on and switch back with one click, or by itself when you enter and
 -- leave a battleground. What you wore before is remembered at every swap. Items are known by their GUID, so two copies
--- of one item with different enchants are told apart.
+-- of one item with different enchants are told apart. The page has a second view, the enchants (Enchants.lua).
 local _, NS = ...
 local L = NS.Look
 local Num, Str, Bool, Tbl, safe = NS.Num, NS.Str, NS.Bool, NS.Tbl, NS.safe
@@ -350,6 +350,100 @@ auto:SetScript("OnClick", function(self)
     self:SetChecked(NS.db.gearAuto)
 end)
 
+-- Your stats in the gear you wear right now, worked out the way the character window does it. Only what matters to you is shown.
+local STATS = 7
+local strip = L.Inset(page, 0, -76, IN, 40)
+strip.cells = {}
+for i = 1, STATS do
+    local cell = CreateFrame("Frame", nil, strip)
+    cell.label = L.TextAt(cell, 11, "gold", "TOP", 0, -5)
+    cell.value = L.TextAt(cell, 13, "text", "TOP", 0, -19)
+    strip.cells[i] = cell
+end
+
+local function Ask(fn, ...) return Num((safe(fn, ...))) end
+local function Power(fn)       -- attack power comes as base, gains and losses
+    local base, plus, minus = safe(fn, "player")
+    base, plus, minus = Num(base), Num(plus), Num(minus)
+    return base and plus and minus and math.max(0, base + plus + minus)
+end
+local function Percent(n) return n and ("%.1f%%"):format(n) or "-" end
+local function Most(...)
+    local best
+    for i = 1, select("#", ...) do
+        local n = select(i, ...)
+        if n and (not best or n > best) then best = n end
+    end
+    return best
+end
+
+-- { label, text, lines for the tooltip }
+local function Stats()
+    local out = {}
+    local function Add(label, text, ...) out[#out + 1] = { label, text, ... } end
+    local function Count(label, n, ...) Add(label, n and NS.Comma(n) or "-", ...) end
+    local _, class = safe(UnitClass, "player")
+    class = Str(class)
+
+    Count("Health", Ask(UnitHealthMax, "player"))
+    local mana = Ask(UnitPowerMax, "player", 0)
+    if mana ~= 0 and class ~= "WARRIOR" and class ~= "ROGUE" then Count("Mana", mana) end
+    local melee, ranged = Power(UnitAttackPower), Power(UnitRangedAttackPower)
+    if class == "HUNTER" then Count("Ranged power", ranged, "Melee attack power: " .. (melee and NS.Comma(melee) or "-"))
+    else Count("Attack power", melee) end
+
+    -- Spell power is what every school has. Gear for one school only is named in the tooltip.
+    local low, high
+    for school = 2, 7 do
+        local n = Ask(GetSpellBonusDamage, school)
+        if not n then low, high = nil, nil break end
+        low, high = math.min(low or n, n), math.max(high or n, n)
+    end
+    local heal = Ask(GetSpellBonusHealing)
+    if high ~= 0 and class ~= "WARRIOR" and class ~= "ROGUE" then
+        Count("Spell power", low, high and high > low and "Your best school: " .. NS.Comma(high) or nil)
+    end
+    if heal and low and heal > low then Count("Healing", heal) end
+
+    local hit, shot, spell = Ask(GetCritChance), Ask(GetRangedCritChance), Ask(GetSpellCritChance)
+    Add("Crit", Percent(Most(hit, shot, spell)), "Melee: " .. Percent(hit), "Ranged: " .. Percent(shot), "Spells: " .. Percent(spell))
+    local _, armor = safe(UnitArmor, "player")
+    Count("Armor", Num(armor))
+    return out
+end
+
+local function ShowStats(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText("Your stats right now", L.C("gold"))
+    for _, s in ipairs(Stats()) do
+        GameTooltip:AddDoubleLine(s[1], s[2], 1, 1, 1, 1, 1, 1)
+        for i = 3, #s do GameTooltip:AddLine("   " .. s[i], L.C("soft")) end
+    end
+    GameTooltip:AddLine("In the gear you are wearing, with your talents and buffs.", L.C("faint"))
+    GameTooltip:Show()
+end
+strip:EnableMouse(true)
+strip:SetScript("OnEnter", ShowStats)
+strip:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+local function DrawStats()
+    local stats = Stats()
+    local w = (IN - 8) / #stats
+    for i, cell in ipairs(strip.cells) do
+        local s = stats[i]
+        if s then
+            cell:SetSize(w, 36)
+            cell:ClearAllPoints()
+            cell:SetPoint("TOPLEFT", 4 + (i - 1) * w, -2)
+            cell.label:SetText(s[1])
+            cell.value:SetText(s[2])
+            cell:Show()
+        else
+            cell:Hide()
+        end
+    end
+end
+
 -- The list of items for one slot, next to the window
 local picker = L.NewPane("EasyPvPGearPicker", page)
 picker:SetClampedToScreen(true)
@@ -399,7 +493,26 @@ for i = 1, SHOWN do
 end
 picker:SetScript("OnMouseWheel", function(_, delta) offset = offset - delta DrawPicker() end)
 
-local cells, holders = {}, { L.Inset(page, 0, -78, HALF, 290), L.Inset(page, HALF + 6, -78, HALF, 290) }
+-- Under the stats is either your PvP gear or the enchants. Both start at the top of the page, like the page itself.
+local function Under()
+    local f = CreateFrame("Frame", nil, page)
+    f:SetPoint("TOPLEFT", 0, 0)
+    f:SetSize(IN, page:GetHeight())
+    return f
+end
+local swapView, enchants = Under(), Under()
+enchants:Hide()
+local view = "swap"
+local flip = L.Button(card, "Enchants", 110, 24)
+flip:SetPoint("TOPRIGHT", -10, -12)
+NS.Gear = { enchants = enchants }
+function NS.Gear.View(v)
+    if v then view = v end
+    return view
+end
+flip:SetScript("OnClick", function() view = view == "swap" and "enchants" or "swap" NS.Draw.Gear() end)
+
+local cells, holders = {}, { L.Inset(swapView, 0, -120, HALF, 290), L.Inset(swapView, HALF + 6, -120, HALF, 290) }
 for i, s in ipairs(SLOTS) do
     local column = i <= 9 and 1 or 2
     local cell = ItemRow(holders[column], 6, -6 - ((i - 1) % 9) * ROWH, HALF - 12)
@@ -415,24 +528,25 @@ for i, s in ipairs(SLOTS) do
     cells[i] = cell
 end
 
-local wear = L.Button(page, "Use what I'm wearing", 150, 22)
-wear:SetPoint("TOPLEFT", 0, -376)
+local wear = L.Button(swapView, "Use what I'm wearing", 150, 22)
+wear:SetPoint("TOPLEFT", 0, -416)
 wear:SetScript("OnClick", function()
     local g, scan = Mine(), Scan()
     g.picks = {}
     for slot, item in pairs(scan.worn) do if item.guid then g.picks[slot] = { guid = item.guid, link = item.link } end end
     NS.Draw.Gear()
 end)
-local clear = L.Button(page, "Clear", 60, 22)
-clear:SetPoint("TOPLEFT", 154, -376)
+local clear = L.Button(swapView, "Clear", 60, 22)
+clear:SetPoint("TOPLEFT", 154, -416)
 clear:SetScript("OnClick", function() Mine().picks = {} picker:Hide() NS.Draw.Gear() end)
-L.TextAt(page, 11, "faint", "TOPLEFT", 226, -374):SetText("Click a slot to pick an item, right-click to clear it.")
-L.TextAt(page, 11, "faint", "TOPLEFT", 226, -388):SetText("For a button on your action bar, make a macro: /epvp swap")
+L.TextAt(swapView, 11, "faint", "TOPLEFT", 226, -414):SetText("Click a slot to pick an item, right-click to clear it.")
+L.TextAt(swapView, 11, "faint", "TOPLEFT", 226, -428):SetText("For a button on your action bar, make a macro: /epvp swap")
 
 function NS.Draw.Gear()
     local g, scan = Mine(), Scan()
     local picks = Picks(g)
     auto:SetChecked(NS.db.gearAuto)
+    DrawStats()
     local toPvP = g.target == "off" or not g.target and not g.before
     swap:SetText(toPvP and "Put on PvP gear" or "Switch back")
     if g.target then
@@ -440,9 +554,19 @@ function NS.Draw.Gear()
         status:SetTextColor(L.C("amber"))
     else
         local on = g.before or next(picks) and AllWorn(g, scan)
-        status:SetText(on and "Your PvP gear is on" or next(picks) and "Your other gear is on" or "Pick your PvP gear below")
+        status:SetText(on and "Your PvP gear is on" or next(picks) and "Your other gear is on" or view == "swap" and "Pick your PvP gear below" or "No PvP gear picked yet")
         status:SetTextColor(L.C(on and "green" or "text"))
     end
+    flip:SetText(view == "swap" and "Enchants" or "Back to gear")
+    if view == "enchants" then
+        swapView:Hide()
+        picker:Hide()
+        enchants:Show()
+        NS.Draw.Enchants()
+        return
+    end
+    enchants:Hide()
+    swapView:Show()
     for i, s in ipairs(SLOTS) do
         local cell, pick = cells[i], g.picks[s[1]]
         cell.link = pick and pick.link
