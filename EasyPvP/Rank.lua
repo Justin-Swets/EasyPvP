@@ -3,8 +3,8 @@
 local _, NS = ...
 local Num, Str, Tbl, safe = NS.Num, NS.Str, NS.Tbl, NS.safe
 
--- What a battleground pays: the normal rate, and the bonus rate seen when a battleground pays extra
-local RATES = { { win = 100, loss = 25 }, { win = 150, loss = 35 } }
+-- What a battleground pays in Rank Points, normally and in the week's bonus battleground
+NS.PAY = { win = 100, loss = 25, bonusWin = 150, bonusLoss = 35 }
 local MIN_MATCHES = 5    -- matches played before your own win rate is used
 
 local start = {}   -- first reputation seen this session, under its faction ID
@@ -59,26 +59,22 @@ function NS.WinRate()
     return NS.HasRecord() and rec.w / (rec.w + rec.l) or 0.5
 end
 
--- { points, wins, losses, matches, rate, known, w, l }: wins = if you win every one, losses = if you lose every one,
--- matches = at your win rate (known), or winning half until you have played enough for one. nil at the top rank.
-function NS.MatchesNeeded(r)
-    if r.max or r.need <= 0 then return nil end
-    local pay, rec = NS.db.rates, NS.Record()
-    local e = { points = math.max(0, r.need - r.points), w = rec.w, l = rec.l, known = NS.HasRecord(), rate = NS.WinRate() }
-    e.wins = math.ceil(e.points / pay.win)
-    e.losses = math.ceil(e.points / pay.loss)
-    e.matches = math.ceil(e.points / (e.rate * pay.win + (1 - e.rate) * pay.loss))
-    return e
+-- Matches it takes to earn these Rank Points at the normal pay: wins = if you win every one, bonus = the same in the bonus
+-- battleground, losses = if you lose every one, matches = at your win rate, or winning half until you have played enough
+function NS.MatchesFor(points)
+    local pay, rate = NS.PAY, NS.WinRate()
+    return { wins = math.ceil(points / pay.win), bonus = math.ceil(points / pay.bonusWin), losses = math.ceil(points / pay.loss),
+             matches = math.ceil(points / (rate * pay.win + (1 - rate) * pay.loss)) }
 end
 
--- Remember what a win or loss paid, and the matching other half when it is a rate we know
-function NS.LearnRate(won, gain)
-    if gain < 10 or gain > 500 then return end
-    local key, pay = won and "win" or "loss", NS.db.rates
-    pay[key] = gain
-    for _, known in ipairs(RATES) do
-        if known[key] == gain then pay.win, pay.loss = known.win, known.loss end
-    end
+-- For the next rank, what MatchesFor says once the weeklies you can still do are done, and
+-- { points = to go now, weeklies = what those pay, quests = how many they are, rate, known }. nil at the top rank.
+function NS.MatchesNeeded(r)
+    if r.max or r.need <= 0 then return nil end
+    local points, weeklies, quests = math.max(0, r.need - r.points), NS.WeeklyPoints()
+    local e = NS.MatchesFor(math.max(0, points - weeklies))
+    e.points, e.weeklies, e.quests, e.known, e.rate = points, weeklies, quests, NS.HasRecord(), NS.WinRate()
+    return e
 end
 
 -- One entry per battleground: { bg, name, reaction, standing, value, max, exalted, gained, total }; no reaction = not met yet

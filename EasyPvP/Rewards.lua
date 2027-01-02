@@ -209,12 +209,18 @@ local function RankList(side)
     return out
 end
 
-local pick = 1   -- which of your class's sets
 local function Sets(side) return NS.PVP_SETS[side][PlayerClass()] or {} end
+-- Which of your class's sets you chose, out of this many; the Journey page shows the same one
+local function Chosen(count) return ((Num(NS.db.armorSet[NS.CharKey()]) or 1) - 1) % count + 1 end
+local function NextSet()
+    local side = NS.PlayerSide()
+    local count = side and #Sets(side) or 0
+    if count > 0 then NS.db.armorSet[NS.CharKey()] = Chosen(count) % count + 1 end
+end
 local function SetList(side, epic)
     local sets, out = Sets(side), {}
     if #sets == 0 then return out end
-    pick = (pick - 1) % #sets + 1
+    local pick = Chosen(#sets)
     local upgraded = {}     -- slots where you have the epic, so the blue piece is behind you
     for _, id in ipairs(sets[pick][2]) do if Owned(id) then upgraded[SLOTS[Info(id).slot] or 0] = true end end
     for _, id in ipairs(sets[pick][epic and 2 or 1]) do
@@ -271,7 +277,7 @@ end
 local title = L.TextAt(page, 12, "gold", "TOPLEFT", 4, -57)
 local nextSet = L.Button(page, "Next set", 90, 20)
 nextSet:SetPoint("TOPRIGHT", 0, -51)
-nextSet:SetScript("OnClick", function() pick = pick + 1 NS.Draw.Rewards() end)
+nextSet:SetScript("OnClick", function() NextSet() NS.Draw.Rewards() end)
 local only = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
 only:SetSize(22, 22)
 only:SetPoint("TOPRIGHT", -122, -50)
@@ -457,7 +463,7 @@ function NS.Draw.Rewards()
     if sets > 1 then nextSet:Show() else nextSet:Hide() end
     if view == "weapons" or isRep then only:Show() else only:Hide() end
     only:SetChecked(mine)
-    local text = isSet and (view == "blue" and "Blue armor, no rank needed" or "Epic upgrades") .. (sets > 1 and (", set %d of %d"):format(pick, sets) or "")
+    local text = isSet and (view == "blue" and "Blue armor, no rank needed" or "Epic upgrades") .. (sets > 1 and (", set %d of %d"):format(Chosen(sets), sets) or "")
         or view == "ranks" and "What each rank unlocks" or view == "weapons" and "Rank 14 weapons" or view .. " reputation"
     if count > ROWS then text = text .. L.Paint("faint", ("   %d-%d of %d, scroll for more"):format(offset + 1, offset + ROWS, count)) end
     title:SetText(text)
@@ -479,5 +485,5 @@ function NS.Draw.Rewards()
 end
 
 -- For the Journey page
-NS.Rewards = { Info = Info, Cost = Cost, SLOTS = SLOTS, Sets = Sets, Owned = Owned, Purse = Purse,
+NS.Rewards = { Info = Info, Cost = Cost, SLOTS = SLOTS, Sets = Sets, Chosen = Chosen, NextSet = NextSet, Owned = Owned, Purse = Purse,
                Vendor = function(side) return ARMOR[side] end }

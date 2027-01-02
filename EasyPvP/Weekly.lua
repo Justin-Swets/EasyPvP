@@ -89,11 +89,28 @@ function NS.ReadWeeklies()
     return out
 end
 
+-- Rank Points from the weeklies you can still do, and how many those are
+function NS.WeeklyPoints()
+    local level = Num(safe(UnitLevel, "player"))
+    if level and level < NS.WEEKLY_LEVEL then return 0, 0 end
+    local week = NS.ReadWeeklies()
+    return week.points, week.todo
+end
+
 -- The weekly in your log that this battleground counts for, if any
-function NS.WeeklyFor(bg)
+local function Find(bg)
     for _, e in ipairs(NS.ReadWeeklies().list) do
         if e.bg == bg and (e.state == "log" or e.state == "ready") then return e end
     end
+end
+
+-- The battleground box asks five times a second, which is a lot of quests to read in a fight, so the answer is kept a moment
+local KEEP = 2
+local kept = {}
+function NS.WeeklyFor(bg)
+    local now = GetTime()
+    if kept.bg ~= bg or now - kept.at >= KEEP then kept.bg, kept.at, kept.e = bg, now, Find(bg) end
+    return kept.e
 end
 
 -- Quest text arrives a moment after asking for it

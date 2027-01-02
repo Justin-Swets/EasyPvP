@@ -15,8 +15,8 @@ NS.DEFAULTS = {
     framePos    = nil,
     panelPos    = nil,
     minimap     = { show = true, spot = 165 },   -- degrees around the minimap (EasyGather is at 200, EasyFish at 220)
-    rates       = { win = 100, loss = 25 },      -- Rank Points per battleground, updated from your latest matches
     records     = {},      -- [character] = { w = wins, l = losses } since EasyPvP was installed
+    armorSet    = {},      -- [character] = which of your class's PvP sets you chose
     prices      = {},      -- [character][item] = what a vendor asked, where it differs from the list
     history     = {},      -- [character] = list of matches, see History.lua
     gear        = {},      -- [character] = PvP gear, see Gear.lua
@@ -95,7 +95,7 @@ end
 function NS.TitleText()
     local f = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     local version = NS.Str(NS.safe(f, ADDON, "Version"))
-    version = version and version:match("%d+%.%d+") or ""
+    version = version and version:match("%d+[%.%d]*") or ""
     return ("%sEasyPvP|r %s%s|r"):format(NS.THEME.accentText, NS.THEME.goldText, version)
 end
 

@@ -1,5 +1,13 @@
 # EasyPvP
 
+## v3.1.1
+
+- Overview, Road to 14 and the minimap button now give the same number of battlegrounds to your next rank. It counts normal pay, after the weeklies you can still do.
+- Journey: when you only need Honor, it names the battleground that pays you the fastest, the same one as on the Overview.
+- Journey and Rewards share your choice of armor set, and remember it for each character.
+- The battleground box reads your weekly quests far less often during a match.
+- The window title shows the whole version number.
+
 ## v3.1.0
 
 - Overview: the battleground that pays you the fastest, for Honor and for Rank Points, from your own latest matches. Rank Points count this week's bonus battleground. Hover over it to compare them all.

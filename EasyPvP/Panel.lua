@@ -202,10 +202,10 @@ function draw.Rank()
     elseif r.capped then tiles[3]:Set("Reached", "rank " .. r.capRank, "amber")
     else tiles[3]:Set(NS.Comma(r.capTotal - r.total), "to go, rank " .. r.capRank) end
 
-    local rec, pay = NS.Record(), NS.db.rates
+    local rec, pay = NS.Record(), NS.PAY
     local played = rec.w + rec.l
     tiles[4]:Set(("%d - %d"):format(rec.w, rec.l), played > 0 and ("%d%% won"):format(rec.w / played * 100 + 0.5) or "wins - losses")
-    lines[3]:Set("Latest pay", ("%d per win, %d per loss"):format(pay.win, pay.loss))
+    lines[3]:Set("Pay per win and loss", ("%d and %d, bonus battleground %d and %d"):format(pay.win, pay.loss, pay.bonusWin, pay.bonusLoss))
 
     local e = NS.MatchesNeeded(r)
     if not e then
@@ -216,9 +216,12 @@ function draw.Rank()
         return
     end
     tiles[1]:Set(NS.Comma(e.points), "to the next rank")
-    tiles[2]:Set("~" .. NS.Comma(e.matches), e.known and ("at %d%% wins"):format(e.rate * 100 + 0.5) or "if you win half", "gold")
-    lines[1]:Set("If you win every one", Plural(e.wins, "battleground", "battlegrounds"))
-    lines[2]:Set("If you lose every one", Plural(e.losses, "battleground", "battlegrounds"))
+    local done, after = e.points > 0 and e.matches == 0, e.weeklies > 0 and ", after weeklies" or ""
+    tiles[2]:Set(done and "0" or "~" .. NS.Comma(e.matches), done and "weeklies are enough"
+        or after ~= "" and ("at %d%%, after weeklies"):format(e.rate * 100 + 0.5)
+        or e.known and ("at %d%% wins"):format(e.rate * 100 + 0.5) or "if you win half", "gold")
+    lines[1]:Set("If you win every one" .. after, Plural(e.wins, "battleground", "battlegrounds"))
+    lines[2]:Set("If you lose every one" .. after, Plural(e.losses, "battleground", "battlegrounds"))
     if r.blocked then rank.warn:SetText("The next rank is above this week's cap, so it has to wait for a higher one.") end
 end
 

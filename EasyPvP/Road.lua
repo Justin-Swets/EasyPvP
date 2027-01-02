@@ -6,8 +6,7 @@ local Num, Bool, Tbl, safe = NS.Num, NS.Bool, NS.Tbl, NS.safe
 local page = NS.Pages["Road to 14"]
 local WEEK = 7 * 86400
 
--- What a battleground pays in Rank Points, normally and in the week's bonus battleground
-local WIN, LOSS, BONUS_WIN, BONUS_LOSS = 100, 25, 150, 35
+local PAY = NS.PAY
 
 -- Rank Points each rank takes in all, for when the game does not say; and what it opens up at the vendors
 local TOTALS = { 750, 1650, 2700, 3900, 5250, 6750, 8400, 10200, 12150, 14250, 16600, 19100, 21750, 24750 }
@@ -49,8 +48,8 @@ end
 function NS.RankPay(bg)
     if bg == "Alterac Valley" then return 0, 0, false end
     local weeks = NS.BonusWeeks(1)
-    if weeks and weeks[1].bg == bg then return BONUS_WIN, BONUS_LOSS, true end
-    return WIN, LOSS, false
+    if weeks and weeks[1].bg == bg then return PAY.bonusWin, PAY.bonusLoss, true end
+    return PAY.win, PAY.loss, false
 end
 
 -- Seconds until a rank opens: 0 when it is open, nil when unknown
@@ -67,17 +66,14 @@ end
 -- { { rank, total, todo, wins, bonus, battles, opens }, ... }, points = from weeklies you can still do, rate = your
 -- share of wins. todo is what is left now; the matches count what is left after those weeklies.
 function NS.ReadRoad(r)
-    local out, week = { rate = NS.WinRate() }, NS.ReadWeeklies()
-    local level = Num(safe(UnitLevel, "player"))
-    local can = not level or level >= NS.WEEKLY_LEVEL
-    out.points, out.quests = can and week.points or 0, can and week.todo or 0
+    local out = { rate = NS.WinRate() }
+    out.points, out.quests = NS.WeeklyPoints()
     for rank, known in ipairs(TOTALS) do
         local e = { rank = rank, total = NS.RankTotal(rank) or known }
         if r and r.total then
             e.todo = math.max(0, e.total - r.total)
-            local play = math.max(0, e.todo - out.points)
-            e.wins, e.bonus = math.ceil(play / WIN), math.ceil(play / BONUS_WIN)
-            e.battles = math.ceil(play / (out.rate * WIN + (1 - out.rate) * LOSS))
+            local play = NS.MatchesFor(math.max(0, e.todo - out.points))
+            e.wins, e.bonus, e.battles = play.wins, play.bonus, play.matches
             e.opens = OpensIn(rank, r)
         end
         out[rank] = e
@@ -175,7 +171,7 @@ NS.Draw["Road to 14"] = function()
         L.SetIcon(c.icon, w and NS.BG_ICONS[w.bg][side])
         if i == 0 then
             c.title:SetText(w and w.bg or "Not available yet")
-            c.sub:SetText(w and ("Win %d, loss %d, until %s"):format(BONUS_WIN, BONUS_LOSS, Day(w.to)) or "Waiting for the game")
+            c.sub:SetText(w and ("Win %d, loss %d, until %s"):format(PAY.bonusWin, PAY.bonusLoss, Day(w.to)) or "Waiting for the game")
         else
             c.when:SetText(w and Day(w.from) or "")
             c.bg:SetText(w and w.bg or "")

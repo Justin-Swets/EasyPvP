@@ -12,8 +12,6 @@ local STAMINA, ARMOR = "ITEM_MOD_STAMINA_SHORT", "RESISTANCE0_NAME"
 local INVENTORY = { INVTYPE_HEAD = 1, INVTYPE_SHOULDER = 3, INVTYPE_CHEST = 5, INVTYPE_ROBE = 5, INVTYPE_WAIST = 6,
                     INVTYPE_LEGS = 7, INVTYPE_FEET = 8, INVTYPE_WRIST = 9, INVTYPE_HAND = 10 }
 
-local pick = 1   -- which of your class's sets
-
 ------------------------------------------------------------------------------------------------------------------------
 -- What each piece would give you
 ------------------------------------------------------------------------------------------------------------------------
@@ -46,7 +44,7 @@ function NS.ReadJourney()
     local sets = side and R.Sets(side) or {}
     local out = { list = {}, pending = 0, sets = #sets, purse = R.Purse() }
     if #sets == 0 then return out end
-    pick = (pick - 1) % #sets + 1
+    local pick = R.Chosen(#sets)
     local rank = NS.ReadRank()
     local mine, level = rank and rank.rank or 0, Num(safe(UnitLevel, "player")) or 60
 
@@ -141,7 +139,7 @@ local goalCard, runCard = Card(0, "Next goal"), Card(HALF + 6, "Run this")
 local heading = L.TextAt(page, 12, "gold", "TOPLEFT", 4, -78)
 local nextSet = L.Button(page, "Next set", 90, 20)
 nextSet:SetPoint("TOPRIGHT", 0, -72)
-nextSet:SetScript("OnClick", function() pick, offset = pick + 1, 0 NS.Draw.Journey() end)
+nextSet:SetScript("OnClick", function() R.NextSet() offset = 0 NS.Draw.Journey() end)
 
 local list = L.Inset(page, 0, -96, W, ROWS * ROWH + 8)
 local rows = {}
@@ -223,8 +221,9 @@ local function DrawCards(j)
         runCard.sub:SetText((bonus == e.cost.bg and "Bonus this week. " or "")
             .. ("%d %s cover the marks"):format(wins, wins == 1 and "win" or "wins"))
     elseif e.honorShort > 0 then
-        runCard.title:SetText(bonus or "Any battleground")
-        runCard.sub:SetText((bonus and "This week's bonus. " or "") .. NS.Comma(e.honorShort) .. " Honor to go")
+        local best = NS.Fastest().honor[1]      -- the one the Overview names
+        runCard.title:SetText(best and best.bg or bonus or "Any battleground")
+        runCard.sub:SetText((best and "Your fastest Honor. " or bonus and "This week's bonus. " or "") .. NS.Comma(e.honorShort) .. " Honor to go")
     else
         local v = R.Vendor(NS.PlayerSide())
         runCard.title:SetText("Go buy it")
@@ -266,7 +265,7 @@ function NS.Draw.Journey()
             for _, k in ipairs({ "name", "price", "gain", "status" }) do row[k]:SetText("") end
         end
     end
-    local text = "Your order, biggest upgrade first" .. (j.sets > 1 and (", set %d of %d"):format(pick, j.sets) or "")
+    local text = "Your order, biggest upgrade first" .. (j.sets > 1 and (", set %d of %d"):format(R.Chosen(j.sets), j.sets) or "")
     if count > ROWS then text = text .. L.Paint("faint", ("   %d-%d of %d"):format(offset + 1, offset + ROWS, count)) end
     heading:SetText(text)
     if j.sets > 1 then nextSet:Show() else nextSet:Hide() end

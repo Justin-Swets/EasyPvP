@@ -52,7 +52,7 @@ button:SetScript("OnEnter", function(self)
     GameTooltip:AddLine("EasyPvP")
     local r = NS.ReadRank()
     local e = r and NS.MatchesNeeded(r)
-    if e then GameTooltip:AddLine(("%s - battlegrounds to next rank: about %d"):format(r.title, e.matches), 1, 0.82, 0) end
+    if e then GameTooltip:AddLine(("%s - battlegrounds to next rank: about %d%s"):format(r.title, e.matches, e.weeklies > 0 and ", after weeklies" or ""), 1, 0.82, 0) end
     local s = NS.Session()
     GameTooltip:AddLine(("This session: +%s Rank Points, +%s Honor"):format(NS.Comma(s.rank), NS.Comma(s.honor)), 1, 0.82, 0)
     local week = NS.ReadWeeklies()

@@ -141,12 +141,7 @@ NS.On("PVP_MATCH_COMPLETE", function(winner)
     local rec = NS.Record()
     if won then rec.w = rec.w + 1 else rec.l = rec.l + 1 end
     if e.partial then return end   -- the points on arrival are not known
-    C_Timer.After(SETTLE, function()
-        if cur == m then Update() end
-        local r = NS.ReadRank()
-        -- At the weekly cap a match pays less than it should, so don't learn from that
-        if r and not r.capped and not r.max and e.rank then NS.LearnRate(won, e.rank) end
-    end)
+    C_Timer.After(SETTLE, function() if cur == m then Update() end end)
 end)
 
 -- Keep the saved copy fresh, in case of a /reload or a disconnect
