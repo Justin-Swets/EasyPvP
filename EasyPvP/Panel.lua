@@ -1,5 +1,6 @@
--- The panel behind the minimap button. Its pages: Rank (the tab says Overview), Weekly, Journey (Journey.lua), Road to
--- 14 (Road.lua), Rewards (Rewards.lua), Gear (Gear.lua), Reputation, History and Settings (Options.lua).
+-- The panel behind the minimap button. Its pages: Rank (the tab says Overview), Weekly, Road to 14 (Road.lua), Rewards
+-- (Rewards.lua, with the next upgrade from Journey.lua as its first view), Gear (Gear.lua), Reputation and History.
+-- Settings (Options.lua) has no tab: the cog in the title bar opens it.
 local _, NS = ...
 local L = NS.Look
 local W, H, PAD = 680, 520, 14
@@ -40,27 +41,55 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Tabs
 ------------------------------------------------------------------------------------------------------------------------
-local pages, tabs, draw, open = {}, {}, {}, "Rank"
+local pages, tabs, draw, open, back = {}, {}, {}, "Rank", "Rank"     -- back: where the cog returns to
 NS.Pages, NS.Draw = pages, draw
 
+local cog = CreateFrame("Button", "EasyPvPPanelSettings", panel)
+cog:SetSize(16, 16)
+cog:SetPoint("TOPRIGHT", -30, -4)
+cog:SetFrameLevel(510)          -- above the title bar, like the close button
+cog:RegisterForClicks("LeftButtonUp")
+cog:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+local wheel = cog:CreateTexture(nil, "ARTWORK")
+wheel:SetAllPoints()
+wheel:SetTexture("Interface\\Buttons\\UI-OptionsButton")
+
 local function ShowPage(name)
+    if name ~= "Settings" then back = name end
     open = name
+    if name == "Settings" then cog:LockHighlight() else cog:UnlockHighlight() end
     for key, page in pairs(pages) do
         if key == name then page:Show() else page:Hide() end
-        if key == name then PanelTemplates_SelectTab(tabs[key]) else PanelTemplates_DeselectTab(tabs[key]) end
+        local tab = tabs[key]
+        if tab then if key == name then PanelTemplates_SelectTab(tab) else PanelTemplates_DeselectTab(tab) end end
     end
     DrawHeader()
     if draw[name] then draw[name]() end
 end
 
+cog:SetScript("OnClick", function()
+    PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
+    ShowPage(open == "Settings" and back or "Settings")
+end)
+cog:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(open == "Settings" and "Back" or "Settings")
+    GameTooltip:Show()
+end)
+cog:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
 -- In the order you need them: where you stand, what to do now, where that leads, what it buys and what you wear, and then to look back
-local TABS = { "Rank", "Weekly", "Journey", "Road to 14", "Rewards", "Gear", "Reputation", "History", "Settings" }
+local TABS = { "Rank", "Weekly", "Road to 14", "Rewards", "Gear", "Reputation", "History" }
 local LABELS = { Rank = "Overview" }
-for i, name in ipairs(TABS) do
+local function NewPage(name)
     local page = CreateFrame("Frame", nil, panel)
     page:SetPoint("TOPLEFT", PAD, -TOP)
     page:SetSize(IN, H - TOP - PAD)
     pages[name] = page
+end
+NewPage("Settings")
+for i, name in ipairs(TABS) do
+    NewPage(name)
     local tab = CreateFrame("Button", "EasyPvPPanelTab" .. i, panel, "PanelTabButtonTemplate")
     tab:SetText(LABELS[name] or name)
     if i == 1 then tab:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, 2)
@@ -73,13 +102,6 @@ local function Tiles(page, y, ...)
     local out = {}
     for i = 1, 4 do out[i] = L.Tile(page, (i - 1) * (TILE + 6), y, TILE, (select(i, ...))) end
     return out
-end
-
--- A line of text in a card: a label on the left, its value on the right
-local function Line(card, y)
-    local r = { left = L.TextAt(card, 12, "soft", "TOPLEFT", 12, y), right = L.TextAt(card, 12, "text", "TOPRIGHT", -12, y) }
-    function r:Set(left, right) self.left:SetText(left) self.right:SetText(right or "") end
-    return r
 end
 
 local function Plural(n, one, many) return ("%s %s"):format(NS.Comma(n), n == 1 and one or many) end
@@ -100,9 +122,59 @@ rank.bar = L.Bar(rank.card, IN - 20, 22, "rank")
 rank.bar:SetPoint("TOPLEFT", 10, -30)
 rank.points = L.TextAt(rank.bar.top, 12, "text", "CENTER", 0, 0)
 rank.tiles = Tiles(rank, -68, "Rank Points to go", "Battlegrounds", "This week's cap", "Your record")
-L.Heading(rank, 4, -142, "Getting there")
+
+-- What the number of battlegrounds is made of
+rank.tiles[2]:EnableMouse(true)
+rank.tiles[2]:SetScript("OnEnter", function(self)
+    local r, pay = NS.ReadRank(), NS.PAY
+    local e = r and NS.MatchesNeeded(r)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine("Battlegrounds to the next rank")
+    if e then
+        if e.weeklies > 0 then GameTooltip:AddLine(("Counted after %s, worth %s Rank Points"):format(Plural(e.quests, "weekly", "weeklies"), NS.Comma(e.weeklies)), 1, 1, 1) end
+        GameTooltip:AddLine("If you win every one: " .. NS.Comma(e.wins), 1, 1, 1)
+        GameTooltip:AddLine("If you lose every one: " .. NS.Comma(e.losses), 1, 1, 1)
+    end
+    GameTooltip:AddLine(("A win pays %d Rank Points, a loss %d"):format(pay.win, pay.loss), 0.64, 0.59, 0.52)
+    GameTooltip:AddLine(("In the bonus battleground %d and %d"):format(pay.bonusWin, pay.bonusLoss), 0.64, 0.59, 0.52)
+    GameTooltip:Show()
+end)
+rank.tiles[2]:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+-- What to do now. Each line opens the page it is about.
+L.Heading(rank, 4, -142, "What to do next")
+L.TextAt(rank, 11, "faint", "TOPRIGHT", -4, -143):SetText("Click a line to open its page")
 rank.more = L.Inset(rank, 0, -158, IN, 102)
-rank.lines = { Line(rank.more, -11), Line(rank.more, -33), Line(rank.more, -55), Line(rank.more, -77) }
+local function Step(i, label, where, page, view)
+    local b = CreateFrame("Button", nil, rank.more)
+    b:SetSize(IN - 10, 30)
+    b:SetPoint("TOPLEFT", 5, -6 - (i - 1) * 30)
+    b:RegisterForClicks("LeftButtonUp")
+    b.glow = b:CreateTexture(nil, "BACKGROUND")
+    b.glow:SetAllPoints()
+    b.glow:SetColorTexture(1, 0.82, 0, 0.12)
+    b.glow:Hide()
+    L.TextAt(b, 12, "gold", "TOPLEFT", 9, -9):SetText(label)
+    b.text = L.TextAt(b, 12, "text", "TOPRIGHT", -24, -9)
+    L.TextAt(b, 12, "gold", "TOPRIGHT", -9, -9):SetText(">")
+    b:SetScript("OnEnter", function(self)
+        self.glow:Show()
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Open " .. where)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self) self.glow:Hide() GameTooltip:Hide() end)
+    b:SetScript("OnHide", function(self) self.glow:Hide() end)
+    b:SetScript("OnClick", function()
+        PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
+        GameTooltip:Hide()
+        NS.TogglePanel(page, view)
+    end)
+    function b:Set(text, color) self.text:SetText(text) self.text:SetTextColor(L.C(color or "text")) end
+    return b
+end
+rank.steps = { weekly = Step(1, "Weekly quest", "Weekly", "Weekly"), buy = Step(2, "Next purchase", "Rewards", "Rewards", "next"),
+               run = Step(3, "Battleground to run", "Road to 14", "Road to 14") }
 rank.marks = {}
 L.Heading(rank, 4, -270, "Marks in your bags")
 rank.banked = L.TextAt(rank, 11, "soft", "TOPRIGHT", -4, -271)
@@ -173,24 +245,39 @@ local function DrawMarks()
     rank.banked:SetText(#banked > 0 and "In your bank: " .. table.concat(banked, ", ") or "")
 end
 
+local function DrawSteps(r, fast)
+    local week, level = NS.ReadWeeklies(), NS.Num(NS.safe(UnitLevel, "player"))
+    local e, step = week.next, rank.steps.weekly
+    if level and level < NS.WEEKLY_LEVEL then step:Set("From level " .. NS.WEEKLY_LEVEL, "soft")
+    elseif not e then step:Set("All done for now", "green")
+    else
+        step:Set(("Week %d: %s, %s"):format(e.week, e.text or e.bg or "not known yet", e.state == "ready" and L.Paint("green", "hand it in")
+            or e.have and e.need and ("%d / %d"):format(e.have, e.need) or e.state == "log" and "in your log" or "pick it up"))
+    end
+    rank.steps.buy:Set(NS.NextPurchase())
+
+    -- For Rank Points while there are any to earn, then for Honor
+    local weeks, points = NS.BonusWeeks(1), not (r and (r.max or r.capped))
+    local best, bonus = (points and fast.rank or fast.honor)[1], weeks and weeks[1].bg
+    if best then rank.steps.run:Set(("%s, your fastest %s"):format(best.bg, points and "Rank Points" or "Honor"))
+    else rank.steps.run:Set(bonus and bonus .. ", bonus Rank Points this week" or "Any of them", not bonus and "soft") end
+end
+
 function draw.Rank()
-    local r, tiles, lines = NS.ReadRank(), rank.tiles, rank.lines
+    local r, tiles = NS.ReadRank(), rank.tiles
     DrawMarks()
     local fast = NS.Fastest()
     local honor, most = NS.ReadHonor()
     DrawFast(fastHonor, fast.honor, honor and most and most > 0 and honor >= most and "Your Honor is full, spend some first")
     DrawFast(fastRank, fast.rank, r and (r.max and "You have the highest rank" or r.capped and "You are at this week's cap"))
     rank.gained:SetText(SessionText())
-    local week = NS.ReadWeeklies()
-    lines[4]:Set("Field of Honor weeklies", week.todo == 0 and L.Paint("green", "all done for now")
-        or ("%d to do, worth %s Rank Points"):format(week.todo, NS.Comma(week.points)))
+    DrawSteps(r, fast)
     rank.warn:SetText("")
     if not r then
         rank.title:SetText("Rank not available yet")
         rank.points:SetText("Waiting for the game")
         rank.bar:Set(0)
         for i = 1, 4 do tiles[i]:Set("-") end
-        for i = 1, 3 do lines[i]:Set("") end
         return
     end
     local top = r.max or r.need <= 0
@@ -202,26 +289,21 @@ function draw.Rank()
     elseif r.capped then tiles[3]:Set("Reached", "rank " .. r.capRank, "amber")
     else tiles[3]:Set(NS.Comma(r.capTotal - r.total), "to go, rank " .. r.capRank) end
 
-    local rec, pay = NS.Record(), NS.PAY
+    local rec = NS.Record()
     local played = rec.w + rec.l
     tiles[4]:Set(("%d - %d"):format(rec.w, rec.l), played > 0 and ("%d%% won"):format(rec.w / played * 100 + 0.5) or "wins - losses")
-    lines[3]:Set("Pay per win and loss", ("%d and %d, bonus battleground %d and %d"):format(pay.win, pay.loss, pay.bonusWin, pay.bonusLoss))
 
     local e = NS.MatchesNeeded(r)
     if not e then
         tiles[1]:Set("-")
         tiles[2]:Set("-")
-        lines[1]:Set("If you win every one", "-")
-        lines[2]:Set("If you lose every one", "-")
         return
     end
     tiles[1]:Set(NS.Comma(e.points), "to the next rank")
-    local done, after = e.points > 0 and e.matches == 0, e.weeklies > 0 and ", after weeklies" or ""
+    local done = e.points > 0 and e.matches == 0
     tiles[2]:Set(done and "0" or "~" .. NS.Comma(e.matches), done and "weeklies are enough"
-        or after ~= "" and ("at %d%%, after weeklies"):format(e.rate * 100 + 0.5)
+        or e.weeklies > 0 and ("at %d%%, after weeklies"):format(e.rate * 100 + 0.5)
         or e.known and ("at %d%% wins"):format(e.rate * 100 + 0.5) or "if you win half", "gold")
-    lines[1]:Set("If you win every one" .. after, Plural(e.wins, "battleground", "battlegrounds"))
-    lines[2]:Set("If you lose every one" .. after, Plural(e.losses, "battleground", "battlegrounds"))
     if r.blocked then rank.warn:SetText("The next rank is above this week's cap, so it has to wait for a higher one.") end
 end
 
@@ -474,8 +556,11 @@ end
 -- Opening it
 ------------------------------------------------------------------------------------------------------------------------
 -- With a page name: open on that page, or close when it is already showing. Without: open or close on the last page.
-function NS.TogglePanel(name)
-    if panel:IsShown() and (not name or name == open) then panel:Hide() return end
+-- view: which view of the Rewards page.
+function NS.TogglePanel(name, view)
+    local there = not name or name == open and (not view or view == NS.Rewards.View())
+    if panel:IsShown() and there then panel:Hide() return end
+    if view then NS.Rewards.View(view) end
     panel:Show()
     ShowPage(name or (open == "Settings" and "Rank") or open)
 end

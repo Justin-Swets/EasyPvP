@@ -67,7 +67,7 @@ function M:Hide() guard(self,"Hide"); local was=self.shown; self.shown=false; if
 function M:GetLeft() return SOLVE(self,1) end function M:GetBottom() return SOLVE(self,4) end
 function M:IsShown() return self.shown end
 function M:IsVisible() local o=self while o do if not o.shown then return false end o=o.parent end return true end
-function M:GetWidth() return self.w or 140 end
+function M:GetWidth() return self.w or 140 end function M:GetHeight() return self.h or 20 end
 function M:SetScript(k,f) self.s[k]=f end
 function M:HookScript(k,f) local o=self.s[k]; self.s[k]=function(...) if o then o(...) end f(...) end end
 function M:RegisterEvent(e) self.ev[e]=true end
@@ -84,7 +84,7 @@ C_Minimap={GetPOITextureCoords=function(i) local x,y=i%14*18,math.floor(i/14)*18
 function PanelTemplates_SelectTab(t) t.sel=true end function PanelTemplates_DeselectTab(t) t.sel=false end
 date=os.date
 honor=1000 hks=5
-function M:GetFrameLevel() return 1 end
+function M:GetFrameLevel() return self.lvl or 1 end function M:SetFrameLevel(n) self.lvl=n end
 leader=false sent={} locked=true LE_PARTY_CATEGORY_INSTANCE=2 function IsInGroup(c) return c==2 end
 function UnitIsGroupLeader(u,c) assert(u=='player' and c==2) return leader end
 function wipe(t) for k in pairs(t) do t[k]=nil end return t end build='1' function GetBuildInfo() return '1.60.1',build end
@@ -327,9 +327,11 @@ def render(L,roots,path,bg=(58,64,54)):
             if k.tc and not k.atlas: a,b,c,d=k.tc.values(); t=t.crop((round(a*t.width),round(c*t.height),round(b*t.width),round(d*t.height)))
             put(t,*q,list(k.color.values()) if k.color else None,k.alpha or 1,k.desat)
         for k in kids:
-            if k.kind not in('tex','text') and k is not o.PortraitContainer: walk(k)
+            if k.kind not in('tex','text') and k is not o.PortraitContainer and not ('PortraitFrame' in m and (k.lvl or 0)>500): walk(k)
         if 'PortraitFrame' in m:
             walk(o.PortraitContainer); nine(r,M_,.5); put(T.atlas('RedButton-Exit'),r[2]-28,r[1]-3,r[2],r[1]+25)
+            for k in kids:          # what stands above the title bar, whose border is at level 500
+                if k.kind not in('tex','text') and (k.lvl or 0)>500: walk(k)
         for k in kids:
             if k.isText and k.shown and k.text: words(k)
     for r in rs: walk(r)
@@ -476,17 +478,46 @@ def t_cmds():
     L.execute('EasyPvPPanel:Hide() EasyPvPMinimapButton.s.OnClick(nil,"RightButton") EasyPvPMinimapButton.s.OnEnter(EasyPvPMinimapButton)'); has(L,'Battleground box'); check_layout(L)
     before=L.eval('NS.db.predict'); L.execute('for _,f in ipairs(frames) do if f.kind=="CheckButton" then f.s.OnClick(f) end end'); assert L.eval('NS.db.predict')!=before
 def play(winner, gain, id=489, rep=0, hon=0, k=0, secs=1): return f'world={{inside=true,id={id}}} fire("PLAYER_ENTERING_WORLD",false,false) tick({secs}) fire("PVP_MATCH_COMPLETE",{winner}) prog.renownReputationEarned=prog.renownReputationEarned+{gain} reps[889].currentStanding=reps[889].currentStanding+{rep} honor=honor+{hon} hks=hks+{k} world={{inside=false}} fire("PLAYER_ENTERING_WORLD",false,false) tick(22) '
+def tip(L,o='NS.Pages.Rank.tiles[2]'):
+    L.execute(f'TIP={{}} local keep=GameTooltip.AddLine GameTooltip.AddLine=function(_,t) TIP[#TIP+1]=t end {o}.s.OnEnter({o}) {o}.s.OnLeave({o}) GameTooltip.AddLine=keep'); return list(L.eval('TIP').values())
+def t_steps():
+    step=lambda k: L.execute(f'local b=NS.Pages.Rank.steps.{k} b.s.OnEnter(b) b.s.OnClick(b) b.s.OnLeave(b) tick(1)')
+    shown=lambda: [k for k,v in L.eval('NS.Pages').items() if v.shown]
+    sel=lambda: [i for i in range(1,8) if L.globals()[f'EasyPvPPanelTab{i}'].sel]
+    L=boot(None,'prog.weekNumber=3 qdone={true,true} qlog[3]={8,25}'); L.execute('NS.TogglePanel("Rank") tick(1)'); check_layout(L)
+    has(L,'What to do next'); has(L,'Weekly quest | Week 3: '); has(L,', 8 / 25 | >'); has(L,"Battleground to run | "); has(L,"bonus Rank Points this week"); has(L,'Next purchase | ')
+    step('weekly'); assert shown()==['Weekly'] and sel()==[2]; L.execute('NS.TogglePanel("Rank")')
+    step('run'); assert shown()==['Road to 14'] and sel()==[3]; L.execute('NS.TogglePanel("Rewards") NS.Rewards.View("weapons") NS.TogglePanel("Rank")')
+    step('buy'); assert shown()==['Rewards'] and sel()==[4] and L.eval('NS.Rewards.View()')=='next'; has(L,'Next goal'); hasnt(L,'Brave Stonehide'); check_layout(L)
+    assert tip(L,'NS.Pages.Rank.steps.buy')==['Open Rewards']
+    # the slash command opens that view, closes it when it is there, and keeps whichever view was open
+    L.execute('SlashCmdList.EASYPVP("journey")'); assert not L.eval('EasyPvPPanel.shown'); L.execute('SlashCmdList.EASYPVP("upgrade")'); assert L.eval('EasyPvPPanel.shown')
+    L.execute('NS.Rewards.View("blue") tick(1)'); hasnt(L,'Next goal'); L.execute('SlashCmdList.EASYPVP("upgrade") tick(1)'); assert L.eval('EasyPvPPanel.shown'); has(L,'Next goal')
+    L.execute('NS.Rewards.View("blue") NS.TogglePanel("Rank") EasyPvPPanelTab4.s.OnClick()'); has(L,'Blue armor, no rank needed')
+    # the cog: to Settings and back to where you were; no tab is lit meanwhile
+    cog='EasyPvPPanelSettings.s.OnEnter(EasyPvPPanelSettings) EasyPvPPanelSettings.s.OnClick(EasyPvPPanelSettings) EasyPvPPanelSettings.s.OnLeave(EasyPvPPanelSettings) '
+    L.execute(cog); assert shown()==['Settings'] and sel()==[] and L.eval('EasyPvPPanelSettings.lock'); check_layout(L)
+    L.execute(cog); assert shown()==['Rewards'] and sel()==[4] and not L.eval('EasyPvPPanelSettings.lock')
+    L.execute('NS.TogglePanel("Settings") NS.TogglePanel() NS.TogglePanel()'); assert shown()==['Rank']                        # opened again it starts on Overview
+    L.execute('NS.TogglePanel() NS.TogglePanel("Settings") '+cog); assert shown()==['Rank']
+    # every weekly state, at the cap, low level, no data
+    L.execute('qlog[3]={25,25} tick(1)'); has(L,'hand it in'); L.execute('qlog={} tick(1)'); has(L,'pick it up'); check_layout(L)
+    L.execute('qdone={true,true,true,true,true,true,true,true} prog.weekNumber=8 qlog[9]={120,200} tick(1)'); has(L,'Week 9: Kill 200 players in Alterac Valley, 120 / 200'); check_layout(L)
+    L.execute('for i=1,3 do table.insert(NS.History(),{bg="Alterac Valley",t=1000000,len=600,res="win",honor=900}) table.insert(NS.History(),{bg="Warsong Gulch",t=1000000,len=600,res="win",honor=90}) end tick(1)'); has(L,'Battleground to run | Warsong Gulch, your fastest Rank Points'); check_layout(L)
+    L.execute('prog.renownLevel=3 prog.renownReputationEarned=0 prog.currentWeekProgressiveMaxLevel=3 tick(1)'); has(L,'Alterac Valley, your fastest Honor'); check_layout(L)
+    L.execute('level=40 tick(1)'); has(L,'From level 60'); L.execute('level=60 class="MONK" tick(1)'); has(L,'No PvP set for your class'); check_layout(L)
+    L.execute('side=nil prog=nil UnitLevel=function() return SECRET end C_DateAndTime.GetSecondsUntilWeeklyReset=function() return SECRET end for i=#NS.History(),1,-1 do table.remove(NS.History(),i) end tick(1)'); has(L,'Any of them'); check_layout(L); tip(L)
 def t_matches():
     DONE='for i=1,10 do qdone[i]=true end '
     L=boot(None,DONE); L.execute('NS.TogglePanel() tick(1)')          # 300/900: 600 to go, half wins at 100/25 = 62.5 a match
-    has(L,'600'); has(L,'~10'); has(L,'if you win half'); has(L,'If you win every one | 6 battlegrounds'); has(L,'If you lose every one | 24 battlegrounds')
-    has(L,'100 and 25, bonus battleground 150 and 35'); hasnt(L,'after weeklies')
-    L.execute(play(1,35)); has(L,'0 - 1'); has(L,'565'); has(L,'every one | 6 battlegrounds'); has(L,'every one | 23 battlegrounds')   # a bonus match doesn't change what the others pay
+    has(L,'600'); has(L,'~10'); has(L,'if you win half'); hasnt(L,'after weeklies')
+    assert tip(L)==['Battlegrounds to the next rank','If you win every one: 6','If you lose every one: 24','A win pays 100 Rank Points, a loss 25','In the bonus battleground 150 and 35'],tip(L)
+    L.execute(play(1,35)); has(L,'0 - 1'); has(L,'565'); assert tip(L)[1:3]==['If you win every one: 6','If you lose every one: 23']   # a bonus match doesn't change what the others pay
     L.execute(play(0,0,id=30)*3); has(L,'0 - 1')                                                # Alterac Valley stays out of it
     L.execute(play(0,150)+play(1,35)+play(1,35)+play(1,35)); has(L,'at 20% wins'); has(L,'310'); has(L,'~8')      # 310/40
     L.execute(play(255,0)); has(L,'1 - 4')                                                      # draw
     L.execute('prog.currentWeekProgressiveMaxLevel=1 tick(2)'); has(L,"above this week's cap"); check_layout(L)
-    L.execute('prog.renownLevel=14 prog.renownLevelThreshold=0 tick(2)'); has(L,'If you win every one | -')
+    L.execute('prog.renownLevel=14 prog.renownLevelThreshold=0 tick(2)'); assert len(tip(L))==3
     # the same answer on Overview and Road to 14, whatever was paid last, with and without weeklies
     for level in (60,40):
         for w,l in ((9,11),(7,3),(1,1)):
@@ -497,20 +528,21 @@ def t_matches():
                     e,r=L.eval('NS.MatchesNeeded(NS.ReadRank())'),L.eval('NS.ReadRoad(NS.ReadRank())[5]'); assert (e.matches,e.wins,e.bonus,e.points)==(r.battles,r.wins,r.bonus,r.todo),(level,w,l,q,have,dict(e),dict(r))
                     if level==40: assert e.weeklies==0 and e.matches>0
                     has(L,'weeklies are enough' if e.matches==0 else f'~{e.matches}\n')
-    L=boot(None,'prog.weekNumber=0 prog.renownLevel=4 prog.renownLevelThreshold=1350 prog.renownReputationEarned=0'); L.execute('NS.db.records["Me-Realm"]={w=9,l=11} NS.TogglePanel("Rank") tick(1)'); has(L,'at 45%, after weeklies'); has(L,'If you win every one, after weeklies | 9 battlegrounds'); check_layout(L)   # 1,350 less 500
+    L=boot(None,'prog.weekNumber=0 prog.renownLevel=4 prog.renownLevelThreshold=1350 prog.renownReputationEarned=0'); L.execute('NS.db.records["Me-Realm"]={w=9,l=11} NS.TogglePanel("Rank") tick(1)'); has(L,'at 45%, after weeklies'); assert tip(L)[1:3]==['Counted after 1 weekly, worth 500 Rank Points','If you win every one: 9']; check_layout(L)   # 1,350 less 500
 def t_title():
     L=boot()
     for v,want in (('v3.1.1','3.1.1'),('3.10.0','3.10.0'),('v4.0','4.0'),('@project-version@','')): L.execute(f'C_AddOns.GetAddOnMetadata=function() return "{v}" end'); assert L.eval('NS.TitleText()').endswith('|cffffd100'+want+'|r'),v
 def t_sets():
     L=boot(None,'prog.renownLevel=9 '); many=[(s,c) for s in ('Horde','Alliance') for c,v in L.eval(f'NS.PVP_SETS.{s}').items() if len(v)>1]; assert many
-    press='for _,o in ipairs(all) do if o.lab and o.lab.text=="Next set" and o.parent==NS.Pages["%s"] then o.s.OnClick(o) end end '
+    press='for _,o in ipairs(all) do if o.lab and o.lab.text=="Next set" and o:IsVisible() then o.s.OnClick(o) end end '
     s,c=next(x for x in many if x[0]=='Horde'); cls=f'UnitClass=function() return "{c}","{c}" end '
     L=boot(None,cls); n=L.eval(f'#NS.PVP_SETS.Horde.{c}'); pick=lambda: L.eval(f'NS.Rewards.Chosen({n})')
-    assert pick()==1; L.execute('NS.TogglePanel("Journey") tick(1) '+press%'Journey'); assert pick()==2; has(L,f'set 2 of {n}'); check_layout(L)
-    L.execute('NS.TogglePanel("Rewards") for _,o in ipairs(all) do if o.lab and o.lab.text=="Blue armor" then o.s.OnClick(o) end end tick(1)'); has(L,f'set 2 of {n}'); check_layout(L)   # the other page agrees
+    assert pick()==1; L.execute('NS.TogglePanel("Rewards","next") tick(1) '+press); assert pick()==2; has(L,f'set 2 of {n}'); check_layout(L)
+    L.execute('for _,o in ipairs(all) do if o.lab and o.lab.text=="Blue armor" then o.s.OnClick(o) end end tick(1)'); has(L,f'set 2 of {n}'); check_layout(L)   # the other page agrees
     saved=L.eval('EasyPvPDB.armorSet["Me-Realm"]'); assert saved==2
     L=boot('EasyPvPDB={armorSet={["Me-Realm"]=2}}',cls); assert pick()==2                                                    # after a /reload
-    for _ in range(n-1): L.execute(press%'Rewards')
+    L.execute('NS.TogglePanel("Rewards")')
+    for _ in range(n-1): L.execute(press)
     assert pick()==1; L.execute('EasyPvPDB.armorSet["Me-Realm"]="x"'); assert pick()==1; L.execute('EasyPvPDB.armorSet["Me-Realm"]=99'); assert 1<=pick()<=n
 def t_boxcost():
     L=boot(); L.execute('n=0 for _,f in ipairs({"IsQuestFlaggedCompleted","IsOnQuest","ReadyForTurnIn","GetQuestObjectives","GetQuestRewardCurrencies"}) do local o=C_QuestLog[f] C_QuestLog[f]=function(...) n=n+1 return o(...) end end qdone={true,true,true,true} qlog[5]={8,25} '+AB+' tick(4) n=0 tick(10)')
@@ -575,14 +607,14 @@ def t_journey():
       C_Item.GetItemStats=function(l) return stats[l] end
       worn={} function GetInventoryItemLink(u,s) return worn[s] end
       honor=7800 bag={[20558]=12,[20559]=4,[274895]=30}
-      NS.TogglePanel("Journey") tick(2)''')
+      NS.TogglePanel("Rewards","next") tick(2)''')
     has(L,'Blue CHEST'); has(L,'+14 Stamina. Need 1,550 Honor, 11 marks'); has(L,'4 wins cover the marks')
     has(L,'Darkspear marks are full'); check_layout(L)
     L.execute('H=bag[20559] bag[20559]=15 tick(2)'); has(L,"This week's bonus. 1,550 Honor to go")                          # nothing played yet
     L.execute('for i=1,3 do table.insert(NS.History(),{bg="Alterac Valley",t=1000000,len=600,res="win",honor=900}) table.insert(NS.History(),{bg="Warsong Gulch",t=1000000,len=600,res="win",honor=90}) end tick(2)')
     has(L,'Alterac Valley | Your fastest Honor. 1,550 Honor to go') if 'Alterac Valley | Your' in text(L) else has(L,'Your fastest Honor. 1,550 Honor to go'); assert L.eval('NS.Fastest().honor[1].bg')=='Alterac Valley'; has(L,'Alterac Valley'); check_layout(L)
     L.execute('bag[20559]=H for i=#NS.History(),1,-1 do table.remove(NS.History(),i) end tick(2)')
-    scroll=lambda d: L.execute('for _,o in ipairs(all) do if o==NS.Pages.Journey then o.s.OnMouseWheel(o,%d) end end' % d)
+    scroll=lambda d: L.execute('for _,o in ipairs(all) do if o==NS.Rewards.page then o.s.OnMouseWheel(o,%d) end end' % d)
     seen=''
     for _ in range(6): seen+=text(L); check_layout(L); scroll(-1)
     assert 'Ready to buy, delays your goal' in seen and 'After the blue piece' in seen and 'Rank 13' in seen, seen
@@ -591,9 +623,12 @@ def t_journey():
     # wearing something better leaves the piece out; another stat lost is said
     L.execute('worn[5]="mine" stats.mine={ITEM_MOD_STAMINA_SHORT=30} worn[7]="legs" stats.legs={ITEM_MOD_STRENGTH_SHORT=9} tick(2)')
     hasnt(L,'Blue CHEST'); has(L,'lowers other stats'); has(L,'Blue LEGS'); check_layout(L)
+    mapit='for _,o in ipairs(all) do if o.lab and o.lab.text=="Mark on map" and o:IsVisible() then o.s.OnClick(o) end end'
+    L.execute(mapit); has(L,'Lady Palanseer, Hall of Legends, Orgrimmar','said'); L.execute('for _,o in ipairs(all) do if o.item and o:IsVisible() then o.s.OnMouseUp(o) end end')
+    L.execute('NS.TogglePanel("Rank") tick(1)'); has(L,'Next purchase | Blue LEGS, '); check_layout(L); L.execute('NS.TogglePanel("Rewards","next")')
     L.execute('level=40 tick(2)'); has(L,'Nothing to work toward yet'); check_layout(L)
     L.execute('level=60 stats={} tick(2)'); has(L,'Loading...'); check_layout(L)
-    C={}; p=solve(L.globals().EasyPvPPanel,C); t=solve(L.globals().EasyPvPPanelTab9,C); assert t[2]<=p[2],('tabs',t[2],p[2])
+    C={}; p=solve(L.globals().EasyPvPPanel,C); t=solve(L.globals().EasyPvPPanelTab7,C); assert t[2]<=p[2],('tabs',t[2],p[2])
 def t_fastest():
     def hist(*g): return 'EasyPvPDB={history={["Me-Realm"]={'+','.join('{bg="%s",t=1000000,len=%d,res=%s,honor=%d,rank=%d%s}'%(b,l,'"%s"'%r if r else 'nil',h,k,x) for b,l,r,h,k,x in g)+'}}}'
     W,A,D,V='Warsong Gulch','Arathi Basin','Darkspear Islands','Alterac Valley'
@@ -615,7 +650,7 @@ def t_fastest():
     assert get_(L,'honor')==[(A,600,20,False)] and get_(L,'rank')[0][0]==D; assert L.eval('NS.Fastest().more["Warsong Gulch"]')==3 and L.eval('NS.Fastest().more["Arathi Basin"]') is None
     L.execute('NS.TogglePanel("Rank") tick(1)'); has(L,'About 600 an hour, no other to compare yet'); check_layout(L)
     for i in range(1,len(list(L.globals().all.values()))+1): L.execute(f'local o=all[{i}] if o.s.OnEnter and o.tmpl=="InsetFrameTemplate" then lines={{}} GameTooltip.AddLine=function(_,t) lines[#lines+1]=t end o.s.OnEnter(o) TIPS=(TIPS or "")..table.concat(lines,"|").."#" end')
-    t=L.eval('TIPS').split('#'); assert t[0]=='Honor an hour, for you|Arathi Basin: about 600, from 20 matches|Warsong Gulch: play 3 more matches to compare it|Alterac Valley: play 3 more matches to compare it',t; assert 'Alterac' not in t[1] and t[1].startswith('Rank Points an hour, for you|Darkspear'),t
+    t=[x for x in L.eval('TIPS').split('#') if not x.startswith('Battlegrounds to')]; assert t[0]=='Honor an hour, for you|Arathi Basin: about 600, from 20 matches|Warsong Gulch: play 3 more matches to compare it|Alterac Valley: play 3 more matches to compare it',t; assert 'Alterac' not in t[1] and t[1].startswith('Rank Points an hour, for you|Darkspear'),t
     # nothing to gain: at the Honor limit, the weekly cap, the top rank; a match at the limit is marked
     L.execute('honor=25000 prog.renownLevel=3 prog.renownReputationEarned=0 tick(1)'); has(L,'Your Honor is full'); has(L,"You are at this week's cap"); check_layout(L); L.execute('prog.renownLevel=14 prog.renownLevelThreshold=0 tick(1)'); has(L,'You have the highest rank'); check_layout(L)
     L.execute(play(0,0)); assert L.eval('NS.History()[#NS.History()].full') is True; L.execute('honor=100 '+play(0,0)); assert L.eval('NS.History()[#NS.History()].full') is None
@@ -625,9 +660,9 @@ def t_weekly():
     L.execute('NS.TogglePanel("Weekly") tick(1)'); has(L,'Do next: Week 1'); has(L,'Pick it up from Wizzik'); has(L,'Field of Honor | Rank Points'); has(L,'Week 1 | Win 10 duels | +500 | Pick it up'); check_layout(L)
     has(L,'Week 2 | Complete 3 Warsong Gulch battles | +500 | after week 1'); has(L,'Week 5 | Kill 25 enemies in Arathi Basin | +750 | in 1d 3h'); has(L,'Week 6 | Complete 3 Darkspear Islands battles | +750 | in 8 days'); has(L,'Week 9 | Kill 200 players in Alterac Valley | +1,000 | in 29 days')
     L.execute('qdone={true,true} qlog[3]={8,25} tick(1)'); has(L,'Do next: Week 3'); has(L,'8 / 25\n'); has(L,'+500 | 8 / 25'); has(L,'Week 4 | Complete 3 Arathi Basin battles | +750 | after week 3'); hasnt(L,'fit under'); check_layout(L)
-    L.execute('NS.TogglePanel("Rank")'); has(L,'Field of Honor weeklies | 2 to do, worth 1,250 Rank Points'); check_layout(L)
+    L.execute('NS.TogglePanel("Rank")'); has(L,'Weekly quest | Week 3: '); check_layout(L)
     L.execute('NS.TogglePanel("Weekly") qlog[3]={25,25} prog.renownLevel=2 prog.renownReputationEarned=750 tick(1)'); has(L,'Hand it in to Wizzik'); has(L,'| Hand it in'); has(L,'Only 300 Rank Points fit'); check_layout(L)   # 1650+750 of 2700
-    L.execute('qlog={} qdone[3]=true qdone[4]=true tick(1)'); has(L,'you are up to date'); has(L,'Honor does not: it is for buying gear.'); check_layout(L); L.execute('NS.TogglePanel("Rank")'); has(L,'all done for now')
+    L.execute('qlog={} qdone[3]=true qdone[4]=true tick(1)'); has(L,'you are up to date'); has(L,'Honor does not: it is for buying gear.'); check_layout(L); L.execute('NS.TogglePanel("Rank")'); has(L,'All done for now')
     L.execute('prog.weekNumber=8 for i=5,8 do qdone[i]=true end quests[9]={0,5,"Alterac Valley battles completed",1250} NS.TogglePanel("Weekly") tick(1)'); has(L,'Week 9 | Kill 200 players in Alterac Valley | +1,250 | Pick it up'); has(L,'These quests pay Rank Points, which raise your rank. The 300 Honor does not.'); check_layout(L)
     L.execute('for i=9,10 do qdone[i]=true end tick(1)'); has(L,'You finished all ten')
     L.execute('qdone={} level=42 tick(1)'); has(L,'need level 60'); L.execute('prog.weekNumber=SECRET tick(1)'); has(L,'Week 1'); L.execute('C_QuestLog.IsQuestFlaggedCompleted=function() return SECRET end C_QuestLog.GetQuestObjectives=function() return SECRET end tick(1)'); has(L,'Win 10 duels')
@@ -672,9 +707,9 @@ def t_road():
     L.execute('function GetNumBattlegroundTypes() return 2 end C_PvP={GetBattlegroundInfo=function(i) return {isHoliday=i==2,battlegroundID=i==2 and 3 or 2} end} tick(1)'); assert L.eval('NS.BonusWeeks(1)[1].bg')=='Arathi Basin'
     L.execute('C_PvP.GetBattlegroundInfo=function() return {isHoliday=SECRET,battlegroundID=SECRET} end tick(1)'); assert L.eval('NS.BonusWeeks(1)[1].bg')=='Warsong Gulch'
     L.execute('C_DateAndTime.GetSecondsUntilWeeklyReset=function() return SECRET end side=nil tick(1)'); has(L,'Not available yet'); check_layout(L); L.execute('EasyPvPMinimapButton.s.OnEnter(EasyPvPMinimapButton) prog=nil tick(1)'); check_layout(L); has(L,'24,750')
-    tabs=[L.globals()[f'EasyPvPPanelTab{i}'].lab.text for i in range(1,10)]; assert tabs==['Overview','Weekly','Journey','Road to 14','Rewards','Gear','Reputation','History','Settings'],tabs
-    for i,p in enumerate(('Rank','Weekly','Journey','Road to 14','Rewards','Gear','Reputation','History','Settings'),1): L.execute(f'EasyPvPPanelTab{i}.s.OnClick()'); assert [k for k,v in L.eval('NS.Pages').items() if v.shown]==[p]
-    C={}; p=solve(L.globals().EasyPvPPanel,C); assert solve(L.globals().EasyPvPPanelTab9,C)[2]<=p[2]          # all the tabs fit under the window
+    tabs=[L.globals()[f'EasyPvPPanelTab{i}'].lab.text for i in range(1,8)]; assert tabs==['Overview','Weekly','Road to 14','Rewards','Gear','Reputation','History'] and not L.globals().EasyPvPPanelTab8,tabs
+    for i,p in enumerate(('Rank','Weekly','Road to 14','Rewards','Gear','Reputation','History'),1): L.execute(f'EasyPvPPanelTab{i}.s.OnClick()'); assert [k for k,v in L.eval('NS.Pages').items() if v.shown]==[p]
+    C={}; p=solve(L.globals().EasyPvPPanel,C); assert solve(L.globals().EasyPvPPanelTab7,C)[2]<=p[2]          # all the tabs fit under the window
 MARKITEMS="for id,icon in pairs({[20558]=134420,[20559]=133282,[20560]=133308,[274895]=237427}) do items[id]={name='Mark',icon=icon,q=1} end "
 def t_marks():
     ids={r['ID']:r for r in csv.DictReader(open(f'{DB}/ItemSparse.csv',encoding='utf8'))}
@@ -816,7 +851,7 @@ def t_rewards():
         for v in ('By rank','Blue armor','Epic armor','Epic weapons','Warsong Gulch','Arathi Basin','Darkspear Islands','Alterac Valley'):
             L.execute(f'for _,o in ipairs(all) do if o.tmpl=="UIPanelButtonTemplate" and o.lab and o.lab.text=="{v}" then o.s.OnClick(o) end end'); yield v
     L.execute('NS.TogglePanel("Rewards")')
-    wheel='for _,o in ipairs(all) do if o==NS.Pages.Rewards then o.s.OnMouseWheel(o,%d) end end'
+    wheel='for _,o in ipairs(all) do if o.s.OnMouseWheel and o:IsVisible() then o.s.OnMouseWheel(o,%d) end end'
     for s in ('Alliance','Horde'):
         for c in ('WARRIOR','PALADIN','HUNTER','ROGUE','PRIEST','SHAMAN','MAGE','WARLOCK','DRUID'):
             for lv in (60,39,12):

@@ -1,4 +1,4 @@
--- The Journey page: which PvP armor to get next and what to run for it. The next goal is always the biggest upgrade you
+-- The next upgrade, the first view of the Rewards page: which PvP armor to get next and what to run for it. The next goal is always the biggest upgrade you
 -- can work toward, even when something cheaper is affordable. An upgrade is more Stamina than what you wear, then more
 -- armor. Stats come from the game, so there is no table of them to keep up.
 local _, NS = ...
@@ -121,14 +121,15 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- The page
 ------------------------------------------------------------------------------------------------------------------------
-local page = NS.Pages.Journey
+local page = R.page
+local DOWN = 52                         -- room for the buttons of the Rewards page
 local W = page:GetWidth()
 local HALF = (W - 6) / 2
 local ROWS, ROWH = 7, 34
 local offset, count = 0, 0
 
 local function Card(x, label)
-    local c = L.Inset(page, x, 0, HALF, 66)
+    local c = L.Inset(page, x, -DOWN, HALF, 66)
     L.TextAt(c, 11, "gold", "TOPLEFT", 12, -8):SetText(label)
     c.title = L.TextAt(c, 14, "text", "TOPLEFT", 12, -24)
     c.sub = L.TextAt(c, 11, "soft", "TOPLEFT", 12, -46)
@@ -136,12 +137,12 @@ local function Card(x, label)
 end
 local goalCard, runCard = Card(0, "Next goal"), Card(HALF + 6, "Run this")
 
-local heading = L.TextAt(page, 12, "gold", "TOPLEFT", 4, -78)
+local heading = L.TextAt(page, 12, "gold", "TOPLEFT", 4, -78 - DOWN)
 local nextSet = L.Button(page, "Next set", 90, 20)
-nextSet:SetPoint("TOPRIGHT", 0, -72)
+nextSet:SetPoint("TOPRIGHT", 0, -72 - DOWN)
 nextSet:SetScript("OnClick", function() R.NextSet() offset = 0 NS.Draw.Journey() end)
 
-local list = L.Inset(page, 0, -96, W, ROWS * ROWH + 8)
+local list = L.Inset(page, 0, -96 - DOWN, W, ROWS * ROWH + 8)
 local rows = {}
 for i = 1, ROWS do
     local r = CreateFrame("Frame", nil, list)
@@ -161,6 +162,9 @@ for i = 1, ROWS do
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r:SetScript("OnMouseUp", function(self)   -- Ctrl-click tries it on, Shift-click links it in chat
+        if self.link and HandleModifiedItemClick then HandleModifiedItemClick(self.link) end
+    end)
     rows[i] = r
 end
 page:EnableMouseWheel(true)
@@ -169,9 +173,11 @@ page:SetScript("OnMouseWheel", function(_, delta)
     NS.Draw.Journey()
 end)
 
-local final = L.TextAt(page, 11, "soft", "TOPLEFT", 4, -346)
-local note = L.TextAt(page, 11, "faint", "TOPLEFT", 4, -362)
-local warn = L.TextAt(page, 11, "amber", "TOPLEFT", 4, -378)
+local note = L.TextAt(page, 11, "faint", "TOPLEFT", 4, -348 - DOWN)
+local warn = L.TextAt(page, 11, "amber", "TOPLEFT", 4, -364 - DOWN)
+local map = L.Button(page, "Mark on map", 100, 20)
+map:SetPoint("TOPRIGHT", 0, -350 - DOWN)
+map:SetScript("OnClick", function() R.Mark(R.Vendor(NS.PlayerSide())) end)
 
 local function Short(bg) return bg:match("^%S+") end
 
@@ -196,12 +202,26 @@ end
 
 local function Title(e) return (e.info.name or "Loading...") .. (e.both and " (blue, then epic)" or "") end
 
+-- Why there is no goal
+local function NoGoal(j)
+    return j.sets == 0 and "No PvP set for your class" or j.pending > 0 and "Loading..."
+        or j.list[1] and "Nothing to work toward yet" or "You have every upgrade"
+end
+
+-- The goal in one line for the Overview, and its color
+function NS.NextPurchase()
+    local j = NS.ReadJourney()
+    local e = j.goal
+    if not e then return NoGoal(j), "soft" end
+    local missing = Missing(e)
+    return (e.info.name or "Loading...") .. ", " .. (missing and "need " .. missing or L.Paint("green", "ready to buy"))
+end
+
 local function DrawCards(j)
     local e = j.goal
     if not e then
         local first = j.list[1]
-        goalCard.title:SetText(j.sets == 0 and "No PvP set for your class" or j.pending > 0 and "Loading..."
-            or first and "Nothing to work toward yet" or "You have every upgrade")
+        goalCard.title:SetText(NoGoal(j))
         goalCard.sub:SetText(first and "First one needs: " .. first.why or "")
         runCard.title:SetText("-")
         runCard.sub:SetText("")
@@ -219,7 +239,7 @@ local function DrawCards(j)
         local wins = math.ceil(e.marksShort / WIN_MARKS)
         runCard.title:SetText(e.cost.bg)
         runCard.sub:SetText((bonus == e.cost.bg and "Bonus this week. " or "")
-            .. ("%d %s cover the marks"):format(wins, wins == 1 and "win" or "wins"))
+            .. (wins == 1 and "1 win covers the marks" or wins .. " wins cover the marks"))
     elseif e.honorShort > 0 then
         local best = NS.Fastest().honor[1]      -- the one the Overview names
         runCard.title:SetText(best and best.bg or bonus or "Any battleground")
@@ -232,7 +252,7 @@ local function DrawCards(j)
 end
 
 local function DrawRow(row, e, number)
-    row.item = e.info.id
+    row.item, row.link = e.info.id, e.info.link
     row.icon:SetTexture(e.info.icon)
     row.icon:Show()
     row.name:SetText(number .. ". " .. Title(e))
@@ -260,7 +280,7 @@ function NS.Draw.Journey()
         if e then
             DrawRow(row, e, offset + i)
         else
-            row.item = nil
+            row.item, row.link = nil, nil
             row.icon:Hide()
             for _, k in ipairs({ "name", "price", "gain", "status" }) do row[k]:SetText("") end
         end
@@ -269,8 +289,7 @@ function NS.Draw.Journey()
     if count > ROWS then text = text .. L.Paint("faint", ("   %d-%d of %d"):format(offset + 1, offset + ROWS, count)) end
     heading:SetText(text)
     if j.sets > 1 then nextSet:Show() else nextSet:Hide() end
-    final:SetText("Final goal: the rank 14 epic weapons, on the Rewards tab.")
-    note:SetText(j.pending > 0 and ("Still loading %d pieces."):format(j.pending) or "Upgrades are counted by Stamina, then armor.")
+    note:SetText(j.pending > 0 and ("Still loading %d pieces."):format(j.pending) or "Upgrades are counted by Stamina, then armor. The final goal: epic weapons at rank 14.")
     local full = {}
     for bg, n in pairs(j.purse.marks) do if n >= NS.MARKS_MAX then full[#full + 1] = Short(bg) end end
     table.sort(full)

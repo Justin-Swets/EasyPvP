@@ -24,5 +24,8 @@ for n,v in enumerate(('By rank','Blue armor','Epic armor','Epic weapons','Warson
 ims=[Image.open(f'preview/rewards-{n}.png') for n in range(1,7)]; o=Image.new('RGB',(ims[0].width*2,ims[0].height*3))
 for k,i in enumerate(ims): o.paste(i,(k%2*i.width,k//2*i.height))
 o.save('preview/rewards.png')
+L=boot(None,MARKITEMS+'prog.renownLevel=9 prog.weekNumber=7 qdone={true,true,true} qlog[4]={2,3} honor=7800 bag={[20558]=12,[20559]=4,[274895]=30}')
+L.execute("""local n=0 C_Item.GetItemStats=function(l) n=n+1 return {ITEM_MOD_STAMINA_SHORT=10+(tonumber(tostring(l):match("%d%d%d%d%d+")) or 0)%9,RESISTANCE0_NAME=100} end NS.TogglePanel("Rewards","next") tick(2)"""); check_layout(L); render(L,['EasyPvPPanel'],'preview/upgrade.png')
+L.execute('NS.TogglePanel("Rank") tick(1)'); check_layout(L); render(L,['EasyPvPPanel'],'preview/overview-steps.png')
 for n in range(1,7): os.remove(f'preview/rewards-{n}.png')
 print('pictures saved in preview/')

@@ -1,5 +1,12 @@
 # EasyPvP
 
+## v3.2.0
+
+- Seven tabs instead of nine. Settings is now the cog in the title bar; click it again to go back.
+- The Journey tab is now "Next upgrade", the first view of the Rewards tab, with a button that marks the vendor on your map. Ctrl-click an item to try it on, Shift-click to link it.
+- Overview: "What to do next" shows your weekly quest, your next purchase and the battleground to run. Click a line to open its page. Hover over "Battlegrounds" for the numbers that were there.
+- `/epvp upgrade` opens the next upgrade. `/epvp journey` still works.
+
 ## v3.1.1
 
 - Overview, Road to 14 and the minimap button now give the same number of battlegrounds to your next rank. It counts normal pay, after the weeklies you can still do.

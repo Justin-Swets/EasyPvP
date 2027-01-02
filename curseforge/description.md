@@ -6,6 +6,7 @@ Everything about your PvP in one window: rank, weekly quests, battleground reput
 
 **Overview**
 - Rank Points to the next rank, and about how many battlegrounds that takes at your win rate.
+- What to do next: your weekly quest, your next purchase and the battleground to run. Click one to open its page.
 - How much still fits under this week's cap, and your win/loss record.
 - How many of each battleground's Marks of Honor you have in your bags and bank.
 - Which battleground pays you the fastest, for Honor and for Rank Points, from your own latest matches and this week's bonus battleground.
@@ -14,7 +15,7 @@ Everything about your PvP in one window: rank, weekly quests, battleground reput
 - All ten Field of Honor quests: what each asks for, your progress, the Rank Points it pays and which one to do next.
 - Warns you when a quest's Rank Points won't fit under this week's cap.
 
-**Gear Journey**
+**Your next upgrade** (on the Rewards tab)
 - Which PvP armor to get next for your class, with the biggest Stamina upgrade over what you wear first.
 - What your next piece still costs in Honor and marks, and which battleground to run for it.
 - Pieces waiting on a rank or level say so, and cheaper ones warn you when buying them would delay your goal.
@@ -54,7 +55,7 @@ Everything about your PvP in one window: rank, weekly quests, battleground reput
 | Command | What it does |
 |---|---|
 | `/epvp` | Open or close the window |
-| `/epvp journey` | Which PvP armor to get next |
+| `/epvp upgrade` | Which PvP armor to get next |
 | `/epvp road` | What every rank still takes, and the bonus battlegrounds |
 | `/epvp gear` | Pick your PvP gear |
 | `/epvp swap` | Put it on, or switch back |

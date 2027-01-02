@@ -257,19 +257,29 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- The page
 ------------------------------------------------------------------------------------------------------------------------
-local page = NS.Pages.Rewards
-local W = page:GetWidth()
+-- The buttons stay; under them is either the next upgrade (Journey.lua) or the list of the other views
+local tab = NS.Pages.Rewards
+local W = tab:GetWidth()
+local function Under()
+    local f = CreateFrame("Frame", nil, tab)
+    f:SetPoint("TOPLEFT", 0, 0)
+    f:SetSize(W, tab:GetHeight())
+    return f
+end
+local page, upgrade = Under(), Under()
 local ROWS, ROWH = 8, 34
-local VIEWS = { { "ranks", "By rank" }, { "blue", "Blue armor" }, { "epic", "Epic armor" }, { "weapons", "Epic weapons" },
+local VIEWS = { { "next", "Next upgrade" }, { "ranks", "By rank" }, { "blue", "Blue armor" }, { "epic", "Epic armor" }, { "weapons", "Epic weapons" },
                 { WSG, WSG }, { AB, AB }, { DI, DI }, { AV, AV } }
-local view, offset, count, mine = "ranks", 0, 0, true
+local view, offset, count, mine = "next", 0, 0, true
 
 local function Pick(v) view, offset = v, 0 NS.Draw.Rewards() end
 
 local buttons = {}
 for i, v in ipairs(VIEWS) do
-    local b = L.Button(page, v[2], W / 4 - 3, 22)
-    b:SetPoint("TOPLEFT", (i - 1) % 4 * (W / 4 + 1), i > 4 and -25 or 0)
+    local across, at = i > 5 and 4 or 5, i > 5 and i - 6 or i - 1       -- the battlegrounds have a row of their own
+    local w = (W - 4 * (across - 1)) / across
+    local b = L.Button(tab, v[2], w, 22)
+    b:SetPoint("TOPLEFT", at * (w + 4), i > 5 and -25 or 0)
     b:SetScript("OnClick", function() Pick(v[1]) end)
     buttons[v[1]] = b
 end
@@ -326,8 +336,7 @@ local foot = { L.TextAt(page, 11, "soft", "TOPLEFT", 4, -358), L.TextAt(page, 11
                L.TextAt(page, 11, "soft", "TOPLEFT", 4, -390) }
 local map = L.Button(page, "Mark on map", 100, 20)
 map:SetPoint("TOPRIGHT", 0, -386)
-map:SetScript("OnClick", function()
-    local v = VENDORS[view][NS.PlayerSide()]
+local function Mark(v)
     if not v then return end
     local where = ("%s, %s (%.1f, %.1f)"):format(v[1], v[2], v[4], v[5])
     if UiMapPoint and safe(C_Map.CanSetUserWaypointOnMap, v[3]) then
@@ -337,7 +346,8 @@ map:SetScript("OnClick", function()
     else
         NS.Print("%s", where)
     end
-end)
+end
+map:SetScript("OnClick", function() Mark(VENDORS[view][NS.PlayerSide()]) end)
 
 local function Money(copper)
     local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, math.floor(copper) % 100
@@ -441,6 +451,9 @@ end
 function NS.Draw.Rewards()
     local side = NS.PlayerSide()
     for v, b in pairs(buttons) do if v == view then b:LockHighlight() else b:UnlockHighlight() end end
+    if view == "next" then page:Hide() upgrade:Show() NS.Draw.Journey() return end
+    upgrade:Hide()
+    page:Show()
     for _, f in ipairs(foot) do f:SetText("") end
     local isSet, isRep = view == "blue" or view == "epic", NS.REP_REWARDS[view] ~= nil
     local entries = {}
@@ -484,6 +497,7 @@ function NS.Draw.Rewards()
     if v then foot[3]:SetText(L.Paint("gold", v[1]) .. ", " .. v[2]) end
 end
 
--- For the Journey page
+-- For Journey.lua, and for whoever opens this page on one view: View(v) changes to it, View() tells which it is
 NS.Rewards = { Info = Info, Cost = Cost, SLOTS = SLOTS, Sets = Sets, Chosen = Chosen, NextSet = NextSet, Owned = Owned, Purse = Purse,
-               Vendor = function(side) return ARMOR[side] end }
+               Vendor = function(side) return ARMOR[side] end, Mark = Mark, page = upgrade,
+               View = function(v) if v then view, offset = v, 0 end return view end }

@@ -11,20 +11,19 @@ capture timers, a win predictor and team calls.
 3. Restart the game and enable it on the AddOns screen. Click the minimap button or type `/epvp`.
 
 ## The window
-- **Overview:** Rank Points to the next rank, about how many battlegrounds that takes, this week's cap, your record,
-  the Marks of Honor in your bags, and which battleground pays you the fastest Honor and Rank Points.
+- **Overview:** Rank Points to the next rank, about how many battlegrounds that takes, this week's cap and your record;
+  what to do next (your weekly quest, next purchase and battleground to run; click one to open its page); the Marks of Honor in your bags, and which battleground pays you the fastest Honor and Rank Points.
 - **Weekly:** all ten Field of Honor quests, your progress, what each pays and which one to do next.
-- **Journey:** which PvP armor to get next, biggest Stamina upgrade first: what it still costs, what you have to reach
-  first and which battleground to run for it. Cheaper pieces say when buying them would delay your goal.
 - **Road to 14:** what every rank, by name, unlocks and still takes, in points, wins, bonus wins and battlegrounds; when the next
   ranks open; your goal this week; and the bonus battleground of this week and the next four.
-- **Rewards:** what rank, Honor, marks and reputation buy, with prices, requirements and the vendor's location. Shows
+- **Rewards:** first your next upgrade: which PvP armor to get, biggest Stamina upgrade first, what it still costs, what you
+  have to reach first, which battleground to run for it, and when a cheaper piece would delay your goal. Then what rank, Honor, marks and reputation buy, with prices, requirements and the vendor's location. Shows
   what you own, what you can afford and what a full set still costs.
 - **Gear:** pick your PvP gear, then one click puts it on and another switches back to what you wore. Does it by itself
   when you enter and leave a battleground (can be turned off).
 - **Reputation:** your standing with each battleground faction, and about how many matches and hours until Exalted.
 - **History:** result, length, Rank Points, reputation, Honor and kills of every match, with your last seven days on top.
-- **Settings:** turn parts on or off, share the addon in battleground chat, lock the battleground box, or show a test box to place it.
+- **Settings** (the cog in the title bar): turn parts on or off, share the addon in battleground chat, lock the battleground box, or show a test box to place it.
 
 ## The battleground box
 Appears only inside battlegrounds.
@@ -43,7 +42,7 @@ Appears only inside battlegrounds.
 | Command | What it does |
 |---|---|
 | `/epvp` | Open or close the window |
-| `/epvp journey` / `road` / `weekly` / `rewards` / `gear` / `history` | Open that page |
+| `/epvp upgrade` / `road` / `weekly` / `rewards` / `gear` / `history` | Open that page |
 | `/epvp swap` | Put your PvP gear on, or switch back |
 | `/epvp config` | Settings |
 | `/epvp test` | A pretend battleground, to place the box |
